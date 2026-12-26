@@ -9,7 +9,7 @@ Fix and clean up first; redesign a piece only when clearly better and approved b
 
 ## How we work
 - The plan and live status are in `docs/ROADMAP.md`. Read it first; update it when a phase finishes.
-- Each phase has one dedicated agent in `.claude/agents/`. Stay inside your phase's scope; note out-of-scope findings in `docs/ROADMAP.md` under "Parking lot" instead of fixing them.
+- Stay inside your phase's scope; note out-of-scope findings in `docs/ROADMAP.md` under "Parking lot" instead of fixing them.
 - Phases run in order.
 - Never commit secrets. Ask before deleting anything not listed in the phase scope.
 - Each phase gets its own branch, cut from up-to-date `cleanup` and named `phase-<n>-<slug>`: `phase-3-tooling`, `phase-4-foundations`, `phase-5-papers`, `phase-6-extracts`, `phase-7-rooms`, `phase-8-ui`, `phase-9-demo-user`, `phase-10-maintenance`, `phase-11-readme`, `phase-12-deploy`. Commit and push to that branch only; never to `cleanup` or `main` directly. Never open or merge PRs: the user opens the PR into `cleanup`, reviews and merges it, and the phase's `[x]` in `docs/ROADMAP.md` goes in that PR. Start the next phase only after the previous one is merged.
@@ -46,7 +46,7 @@ Stop and ask if scope is unclear, a fix needs out-of-scope changes, or a failure
 - Frontend (`frontend/`): `npm run lint` (baseline ratchet, inline disables ignored) · `npm run typecheck` · `npm run build` (needs the `NEXT_PUBLIC_*` variables from `.env.example`; placeholders are enough)
 - Backend (`backend/`, Python 3.12): `python manage.py test` (network blocked; Selenium suite runs only with `RUN_SELENIUM=1`) · `python manage.py makemigrations --check --dry-run`
 - When changing tested production code: `python scripts/mutation_check.py` (runs every phase's patches) must report every patch killed. A changed behavior starts with a failing test; see `docs/testing.md` for stale patches.
-All available checks must pass and actually be run.
+All available checks must pass and actually be run. Report which ones ran and name any failure.
 
 ## Architecture
 - Auth: Firebase ID token sent by frontend → verified in DRF by `FirebaseAuthentication` in `backend/authentication/authentication.py` (`auth.verify_id_token`).
