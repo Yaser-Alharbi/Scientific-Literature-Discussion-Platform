@@ -1,36 +1,20 @@
 # Handoff
 
-Written 26 December 2026, when work paused to move to T3. Read this first. It says where the project stands; the older docs hold the detail.
+Written 26 December 2026, when work paused to move to T3. It says what is done, which tests are still owed and how to run the project. The plan is in `docs/ROADMAP.md`.
 
 ## Where things stand
-A web app for finding papers, saving extracts and discussing them in live video rooms (Next.js 14, Django/DRF, Firebase auth, LiveKit, SerpAPI). The aim is to turn the old version into a deployed portfolio demo: fix the core, polish it, deploy last.
+A web app for finding papers, saving extracts and discussing them in live video rooms (Next.js 14, Django/DRF, Firebase auth, LiveKit, SerpAPI). The aim is to turn the old version into a live portfolio demo.
 
 - **Phases 1-3 are done:** cleanup, reorganising, and the test, lint and typecheck setup.
 - **Phase 4 is built:** login, signup, profile, the shared API client and consistent API errors. All automated checks passed, but they use a fake Firebase. **There is no record of it being tested with real Firebase.** It was merged untested on purpose; see "Tests still to do".
-- **Phases 5-12 are not started:** paper search, extracts, rooms, UI, demo user, maintenance, README, deploy.
+- **The rest is in `docs/ROADMAP.md`:** six stages, starting with room security. The known problems that used to be listed here are now in the stage that fixes them.
 
-## The plan is being redone
-Treat phases 5-12 in `docs/ROADMAP.md` as input, not as the plan. Its phase descriptions and "Parking lot" are still a useful list of known problems. The phase workflow in `AGENTS.md` belongs to the old plan: keep, change or drop it.
+Do not deploy before stage 3 is finished.
 
-Do not deploy until the security problems below are fixed.
-
-## Known problems
-**Security, all in rooms (`backend/livestream/`)**
-- **Anyone can delete any room without logging in.** `delete_room` only checks for the host when the caller is signed in. Confirmed by running it. Not in the roadmap.
-- **Any signed-in user can make themselves a moderator or guest** by asking for a token with `?role=moderator`, without the host promoting them. Confirmed by running it. Every token, including a viewer's, also allows publishing audio and video. Not in the roadmap.
-- **Anyone can send fake LiveKit events** and shut down a room, because the webhook accepts any `Bearer` header. Fix: LiveKit's `WebhookReceiver`.
-
-**Broken or fragile**
-- Sharing an extract from the library calls a backend route that does not exist (`/api/papers/extracts/<id>/share/`, called from `frontend/src/store/paperStore.ts`).
-- When a host leaves, the LiveKit room is deleted twice. Anonymous viewers are never removed from a room.
-- Paper search has no timeout on SerpAPI, passes a bad SerpAPI key back as a 401 (which looks like a logged-out user), and a failed search still uses up the rate limit.
-- If Firebase's certificates cannot be fetched, requests that send a token fail with a 500, even on public pages.
-- Papers, extracts and rooms still use raw `fetch` with a saved token that goes stale after an hour. Login and profile already use the new client in `frontend/src/lib/api.ts`.
-
-Tests named `test_known_bug_*` pin some of these on purpose. When you fix the bug, change its test.
+Tests named `test_known_bug_*` pin known problems on purpose. When you fix the bug, change its test.
 
 ## Tests still to do
-None of these have been done. Setup and full steps are under "Your click-through" in `docs/reports/phase-4.md`; the numbers match. All of them need the real `.env` files.
+None of these have been done. They are the first job of stage 2. Setup and full steps are under "Your click-through" in `docs/reports/phase-4.md`; the numbers match. All of them need the real `.env` files.
 
 **By hand (needs your Google account, inbox or Firebase console)**
 - [ ] 3. Sign up with Google
@@ -73,7 +57,7 @@ npm run build                      # needs the NEXT_PUBLIC_* variables; placehol
 ## Where to look
 | File | What it holds |
 |---|---|
-| `docs/ROADMAP.md` | Old plan, settled decisions, parking lot |
+| `docs/ROADMAP.md` | The plan, settled decisions, parking lot |
 | `docs/core/foundations.md` | Phase 4 analysis and approved decisions |
 | `docs/reports/phase-4.md` | What phase 4 changed, and the real-Firebase test steps |
 | `docs/testing.md` | Testing rules and how the checks work |
