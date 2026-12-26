@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 0ee698f..78317af 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -345,7 +345,7 @@ def get_room_token(request, room_id):
+                 participant.save()
+                 
+             identity = str(user.id)
+-            name = user.display_name
++            name = user.username
+         else:
+             # Anonymous users always get viewer role
+             requested_role = 'viewer'

@@ -109,14 +109,13 @@ class ParticipantLeftTests(LiveKitCase):
         self.assertEqual(self.usernames_in(self.room), [])
         self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1'])
 
-    def test_host_without_a_row_is_found_by_name(self):
-        # catches: M13 (name fallback removed)
-        self.host_row.delete()
-        self.use_livekit(remaining=0)
-        handle_participant_left(event(identity=str(self.host.id), name='host'))
-        self.assertFalse(self.room_is_active())
-        self.assertEqual(self.usernames_in(self.room), [])
-        self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1'])
+    def test_leaver_named_like_the_host_does_not_end_the_room(self):
+        # catches: people matched by name. Users choose their own name, so it proves nothing.
+        self.use_livekit(remaining=2)
+        handle_participant_left(event(identity=str(self.alice.id), name='host'))
+        self.assertTrue(self.room_is_active())
+        self.assertEqual(self.usernames_in(self.room), ['bob', 'host'])
+        self.assertEqual(self.livekit.delete_requests, [])
 
     def test_host_without_a_row_and_without_a_name_does_not_end_the_room(self):
         # catches: the identity branch ending the room even though no row was found
@@ -168,12 +167,12 @@ class ParticipantLeftTests(LiveKitCase):
         self.assertEqual(self.livekit.delete_requests, [])
         self.assertEqual(self.usernames_in(self.room), ['alice', 'bob', 'host'])
 
-    def test_unknown_identity_falls_back_to_username(self):
-        # catches: M13 (name fallback removed)
-        self.use_livekit(remaining=2)
+    def test_unknown_identity_removes_nobody(self):
+        # catches: the leaver looked up by name when the identity is unknown
+        self.use_livekit(remaining=3)
         with self.assertLogs('livestream.webhook_events', level='WARNING'):
             handle_participant_left(event(identity='999999', name='bob'))
-        self.assertEqual(self.usernames_in(self.room), ['alice', 'host'])
+        self.assertEqual(self.usernames_in(self.room), ['alice', 'bob', 'host'])
         self.assertTrue(self.room_is_active())
         self.assertEqual(self.livekit.delete_requests, [])
 
@@ -190,14 +189,10 @@ class ParticipantLeftTests(LiveKitCase):
             handle_participant_left(event(identity='anonymous-1234', name='anonymous-1234'))
         self.assertEqual(self.usernames_in(self.room), ['alice', 'anonymous-1234', 'bob', 'host'])
 
-    def test_known_bug_host_left_deletes_room_twice(self):
-        """Pins today's behavior; phase 7 (rooms) should end the room once.
-
-        With the real token shape (identity is the user id, name is the username) and a host
-        row present, both the identity branch and the name branch run the host path.
-        """
+    def test_host_leaving_deletes_the_livekit_room_once(self):
+        # catches: the host path running again for a match by name
         self.use_livekit(remaining=0)
         handle_participant_left(event(identity=str(self.host.id), name='host'))
         self.assertFalse(self.room_is_active())
         self.assertEqual(self.usernames_in(self.room), [])
-        self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1', 'room-1'])
+        self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1'])

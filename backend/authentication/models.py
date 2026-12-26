@@ -12,6 +12,11 @@ class User(AbstractUser):
     auth_methods = models.CharField(max_length=50, null=False)
     password_set = models.BooleanField(default=False)
 
+    @property
+    def display_name(self):
+        """The name other people may see. The username is an email address, so it is never used."""
+        return self.get_full_name() or f'User {self.id}'
+
     groups = models.ManyToManyField(
         'auth.Group',
         related_name='custom_user_set',

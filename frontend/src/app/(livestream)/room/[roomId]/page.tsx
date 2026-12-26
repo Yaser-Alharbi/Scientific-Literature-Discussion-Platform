@@ -22,16 +22,6 @@ import { usePaperStore } from '@/store/paperStore';
 import { useParams } from 'next/navigation';
 import { useRouter } from 'next/navigation';
 
-interface RoomParticipant {
-  id: string | number;
-  userId: string | number;
-  username: string;
-  role: string;
-  joinedAt: string;
-  lastActive: string;
-  isCurrentUser: boolean;
-}
-
 const RoleBadge = ({ role }: { role: string | null }) => {
   if (!role) return null;
   
@@ -116,11 +106,7 @@ function MyVideoConference() {
           return true;
         }
         
-        const dbParticipant = storeParticipants.find(p => {
-          return p.userId.toString() === participant.identity || 
-                 p.username === participant.name || 
-                 p.username === participant.identity;
-        });
+        const dbParticipant = storeParticipants.find(p => p.userId.toString() === participant.identity);
         
         if (dbParticipant && (dbParticipant.role === 'guest' || dbParticipant.role === 'host')) {
           return true;
@@ -294,36 +280,10 @@ function ParticipantsList() {
     await useLivestreamStore.getState().fetchParticipants(roomId);
     
     const dbParticipants = useLivestreamStore.getState().participants;
-    const username = participant.name || participant.identity;
-    
-    let dbParticipant = null;
-    
-    dbParticipant = dbParticipants.find(p => p.username === username);
+    const dbParticipant = dbParticipants.find(p => p.userId.toString() === participant.identity);
     
     if (!dbParticipant) {
-      dbParticipant = dbParticipants.find(p => 
-        p.username.toLowerCase() === username.toLowerCase()
-      );
-    }
-    
-    if (!dbParticipant) {
-      dbParticipant = dbParticipants.find(p => p.userId.toString() === participant.identity);
-    }
-    
-    if (!dbParticipant) {
-      const substringMatches = dbParticipants.filter(p => 
-        p.username.includes(username) || username.includes(p.username)
-      );
-      
-      if (substringMatches.length === 1) {
-        dbParticipant = substringMatches[0];
-      } else if (substringMatches.length > 1) {
-        dbParticipant = substringMatches[0];
-      }
-    }
-    
-    if (!dbParticipant) {
-      console.error(`Could not find participant ${username} in database after trying all methods`);
+      console.error(`Could not find participant ${participant.identity} in database`);
       return;
     }
     
@@ -384,7 +344,7 @@ function ParticipantsList() {
           console.error('Error updating LiveKit metadata:', e);
         }
       } else {
-        console.error(`Failed to update ${dbParticipant.username} to ${newRole}`);
+        console.error(`Failed to update ${dbParticipant.displayName} to ${newRole}`);
       }
     } finally {
       setIsPromoting(prev => ({ ...prev, [participant.identity]: false }));
@@ -412,8 +372,7 @@ function ParticipantsList() {
     }
     
     const dbParticipants = storeData.participants;
-    const username = participant.name || participant.identity;
-    const dbParticipant = dbParticipants.find(p => p.username === username);
+    const dbParticipant = dbParticipants.find(p => p.userId.toString() === participant.identity);
     if (dbParticipant) {
       return dbParticipant.role;
     }
@@ -939,53 +898,15 @@ export default function Page() {
         setError(null);
         hasAttemptedFetch.current = true;
         
+        // sets currentUserRole from the server's answer
         if (isAuthenticated) {
           await fetchParticipants(roomId);
-          const { participants } = useLivestreamStore.getState();
-          const currentUser = useAuthStore.getState().user;
-          
-          let existingParticipant = null;
-          if (currentUser?.email) {
-            existingParticipant = participants.find(p => {
-              return p.isCurrentUser || 
-                    p.username === currentUser.email ||
-                    p.username.toLowerCase() === currentUser.email.toLowerCase();
-            });
-          }
-          
-          if (existingParticipant) {
-            useLivestreamStore.getState().setCurrentUserRole(existingParticipant.role);
-          }
         }
-        
         await fetchRooms();
         
-        const currentUser = useAuthStore.getState().user;
-        let username = 'guest-user';
+        const userRole = useLivestreamStore.getState().currentUserRole || 'viewer';
         
-        if (currentUser?.email) {
-          username = currentUser.email;
-        } else {
-        }
-        
-        const authUser = useAuthStore.getState().user;
-        const rooms = useLivestreamStore.getState().availableRooms;
-        
-        let userRole = useLivestreamStore.getState().currentUserRole || 'viewer';
-        
-        if (userRole === 'viewer' || !userRole) {
-          const room = rooms.find(r => r.room_id === roomId);
-          
-          if (room && authUser && room.hostId === authUser.email) {
-            userRole = 'host';
-          } else if (room && room.hostId) {
-            userRole = userRole || 'viewer';
-          } else {
-            userRole = userRole || 'viewer';
-          }
-        }
-        
-        const newToken = await joinRoom(roomId, username, userRole);
+        const newToken = await joinRoom(roomId, 'guest-user', userRole);
         
         if (!newToken) {
           throw new Error('Failed to get token');
@@ -1115,21 +1036,6 @@ export default function Page() {
     const handleMetadataChanged = async () => {
       if (roomId) {
         await useLivestreamStore.getState().fetchParticipants(roomId);
-        
-        const { participants } = useLivestreamStore.getState();
-        const authState = useAuthStore.getState();
-        
-        if (authState.user?.email) {
-          const myParticipant = participants.find(p => {
-            return p.isCurrentUser || 
-                   p.username === authState.user?.email ||
-                   p.username.toLowerCase() === authState.user?.email.toLowerCase();
-          });
-          
-          if (myParticipant && myParticipant.role !== currentUserRole) {
-            useLivestreamStore.getState().setCurrentUserRole(myParticipant.role);
-          }
-        }
       }
     };
     
@@ -1158,48 +1064,10 @@ export default function Page() {
   useEffect(() => {
     if (!user || !isAuthenticated) return;
     
-    const { participants, currentUserRole } = useLivestreamStore.getState();
-    
-    if (currentUserRole) return;
-    
-    let currentUser = participants.find((p: RoomParticipant) => p.username === user.email);
-    
-    if (!currentUser) {
-      currentUser = participants.find((p: RoomParticipant) => 
-        p.username.toLowerCase() === user.email.toLowerCase()
-      );
+    if (!useLivestreamStore.getState().currentUserRole) {
+      fetchParticipants(roomId);
     }
-    
-    if (!currentUser && roomId) {
-      useLivestreamStore.getState().fetchParticipants(roomId);
-    }
-    
-    if (currentUser) {
-      useLivestreamStore.getState().setCurrentUserRole(currentUser.role);
-    }
-    
-    const unsubscribe = useLivestreamStore.subscribe((state) => {
-      if (!user?.email) return;
-      
-      if (state.currentUserRole) return;
-      
-      let foundUser = state.participants.find((p: RoomParticipant) => p.username === user.email);
-      
-      if (!foundUser) {
-        foundUser = state.participants.find((p: RoomParticipant) => 
-          p.username.toLowerCase() === user.email.toLowerCase()
-        );
-      }
-      
-      if (foundUser) {
-        useLivestreamStore.getState().setCurrentUserRole(foundUser.role);
-      }
-    });
-    
-    return () => {
-      unsubscribe();
-    };
-  }, [user?.email, isAuthenticated, roomId]);
+  }, [user, isAuthenticated, roomId, fetchParticipants]);
 
   const RoleHeader = () => {
     const { availableRooms } = useLivestreamStore.getState();

@@ -117,6 +117,9 @@ class FakeLiveKit:
     def installed(self):
         with (
             mock.patch('livestream.webhook_events.get_livekit_client', new=lambda: self),
+            mock.patch('livestream.views.get_livekit_client', new=lambda: self),
+            mock.patch('livestream.views.LIVEKIT_API_KEY', new=LIVEKIT_KEY),
+            mock.patch('livestream.views.LIVEKIT_API_SECRET', new=LIVEKIT_SECRET),
             mock.patch('livestream.services.LIVEKIT_API_KEY', new=LIVEKIT_KEY),
             mock.patch('livestream.services.LIVEKIT_API_SECRET', new=LIVEKIT_SECRET),
         ):

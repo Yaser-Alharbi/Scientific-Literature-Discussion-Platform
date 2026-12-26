@@ -151,12 +151,17 @@ class SearchViewTests(FakedNetworkMixin, TestCase):
         self.assertEqual(self.http.calls_to(CROSSREF), [])
         self.assertEqual(self.http.calls_to(UNPAYWALL), [])
 
-    def test_serpapi_connection_error_returns_500(self):
-        # catches: an upstream network failure escaping as an unhandled error
-        self.http.queue(SERPAPI, requests.ConnectionError('serpapi unreachable'))
-        response = self.search()
+    def test_serpapi_connection_error_does_not_reveal_the_api_key(self):
+        # catches: the exception text, which holds the full URL with the key, sent to the browser or logged
+        self.http.queue(SERPAPI, requests.ConnectionError(
+            'Max retries exceeded with url: /search?engine=google_scholar&api_key=serp-key-literal&num=20'
+        ))
+        with self.assertLogs('papers.views', level='ERROR') as logs:
+            response = self.search()
         self.assertEqual(response.status_code, 500)
-        self.assertEqual(response.json(), {'error': 'serpapi unreachable'})
+        self.assertEqual(response.json(), {'error': 'Paper search failed. Please try again.'})
+        self.assertNotIn('serp-key-literal', '\n'.join(logs.output))
+        self.assertIn('ConnectionError', logs.output[0])
 
     def test_known_bug_rate_slot_consumed_on_failure(self):
         """Pins today's behavior; phase 5 (paper search) should only count successful calls.
