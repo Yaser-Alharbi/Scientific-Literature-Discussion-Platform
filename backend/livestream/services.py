@@ -28,3 +28,6 @@ def get_livekit_client():
         api_key=LIVEKIT_API_KEY,
         api_secret=LIVEKIT_API_SECRET
     )
+
+def get_webhook_receiver():
+    return api.WebhookReceiver(api.TokenVerifier(LIVEKIT_API_KEY, LIVEKIT_API_SECRET))

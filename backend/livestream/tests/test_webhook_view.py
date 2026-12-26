@@ -1,12 +1,19 @@
 # backend/livestream/tests/test_webhook_view.py
-"""Characterization tests for POST/GET /api/livestream/webhook/, through the real URLconf and auth."""
+"""Tests for POST/GET /api/livestream/webhook/, through the real URLconf and signature check."""
 
 import json
+import os
+from unittest import mock
+
+from livekit.api import AccessToken, VideoGrants
 
 from livestream.models import Participant
 from livestream.tests.base import LiveKitCase, make_user
+from testsupport.fakes import LIVEKIT_KEY, LIVEKIT_SECRET, sign_webhook
 
 URL = '/api/livestream/webhook/'
+ROOM_FINISHED = {'event': 'room_finished', 'room': {'name': 'room-1'}}
+SIGNED = object()
 
 
 class WebhookViewTests(LiveKitCase):
@@ -15,10 +22,21 @@ class WebhookViewTests(LiveKitCase):
         # remaining=3 matches the three participant rows, so no handler resyncs by accident
         self.use_livekit(remaining=3)
 
-    def post(self, payload, auth='Bearer anything'):
+    def post(self, payload, auth=SIGNED):
+        """Posts the payload signed the way LiveKit signs it, unless another Authorization is given."""
         body = payload if isinstance(payload, str) else json.dumps(payload)
+        if auth is SIGNED:
+            auth = sign_webhook(body)
         extra = {'HTTP_AUTHORIZATION': auth} if auth is not None else {}
-        return self.client.post(URL, data=body, content_type='application/json', **extra)
+        return self.client.post(URL, data=body, content_type='application/webhook+json', **extra)
+
+    def assert_rejected(self, auth):
+        with self.assertLogs('livestream.views', level='ERROR'):
+            response = self.post(ROOM_FINISHED, auth=auth)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(response.json(), {'error': 'Invalid authorization header'})
+        self.assertTrue(self.room_is_active())
+        self.assertEqual(self.usernames_in(self.room), ['alice', 'bob', 'host'])
 
     def test_get_reports_the_endpoint_is_active(self):
         # catches: the GET probe returning anything but success
@@ -27,7 +45,7 @@ class WebhookViewTests(LiveKitCase):
         self.assertIs(response.json()['success'], True)
 
     def test_missing_authorization_is_rejected_without_side_effects(self):
-        # catches: M01 (bearer check disabled)
+        # catches: stage1/M01 (signature not checked)
         with self.assertLogs('livestream.views', level='ERROR'):
             response = self.post({'event': 'room_finished', 'room': {'name': 'room-1'}}, auth=None)
         self.assertEqual(response.status_code, 401)
@@ -35,20 +53,44 @@ class WebhookViewTests(LiveKitCase):
         self.assertTrue(self.room_is_active())
 
     def test_non_bearer_authorization_is_rejected(self):
-        # catches: M01, or the check accepting any Authorization scheme
+        # catches: stage1/M01, or the check accepting any Authorization scheme
         with self.assertLogs('livestream.views', level='ERROR'):
             response = self.post({'event': 'room_finished', 'room': {'name': 'room-1'}}, auth='Basic x')
         self.assertEqual(response.status_code, 401)
         self.assertTrue(self.room_is_active())
 
-    def test_known_bug_accepts_unsigned_bearer_token(self):
-        """Pins today's behavior; phase 7 (rooms) should verify the LiveKit signature.
+    def test_unsigned_bearer_token_is_rejected(self):
+        # catches: stage1/M01, or a check of the header's shape instead of its signature
+        self.assert_rejected('Bearer anything')
 
-        Any 'Bearer <anything>' header is accepted, so anyone can end a room.
-        """
-        response = self.post({'event': 'room_finished', 'room': {'name': 'room-1'}})
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(self.room_is_active())
+    def test_token_signed_with_another_secret_is_rejected(self):
+        # catches: the token being decoded without verifying it
+        self.assert_rejected(sign_webhook(json.dumps(ROOM_FINISHED), secret='not-the-livekit-secret-at-all-000'))
+
+    def test_signature_of_another_body_is_rejected(self):
+        # catches: a captured webhook token being reused for a different event
+        self.assert_rejected(sign_webhook(json.dumps({'event': 'room_started', 'room': {'name': 'room-1'}})))
+
+    def test_room_token_of_a_participant_is_rejected(self):
+        # catches: stage1/M02. Room tokens are signed with the same secret, and every visitor gets one.
+        token = AccessToken(LIVEKIT_KEY, LIVEKIT_SECRET).with_identity('1').with_grants(
+            VideoGrants(room='room-1', room_join=True)
+        )
+        self.assert_rejected(token.to_jwt())
+
+    def test_missing_livekit_secret_rejects_every_webhook(self):
+        # catches: an unconfigured server skipping the check
+        with (
+            mock.patch('livestream.services.LIVEKIT_API_KEY', new=None),
+            mock.patch('livestream.services.LIVEKIT_API_SECRET', new=None),
+            mock.patch.dict(os.environ),
+            self.assertLogs('livestream.views', level='ERROR'),
+        ):
+            os.environ.pop('LIVEKIT_API_KEY', None)
+            os.environ.pop('LIVEKIT_API_SECRET', None)
+            response = self.post(ROOM_FINISHED)
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(self.room_is_active())
 
     def test_invalid_json_returns_400(self):
         # catches: M03 (invalid JSON answered with 200)

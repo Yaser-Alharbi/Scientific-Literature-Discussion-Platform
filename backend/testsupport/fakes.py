@@ -1,6 +1,8 @@
 # backend/testsupport/fakes.py
 """Fakes for the external boundaries: HTTP (SerpAPI, CrossRef, Unpaywall) and LiveKit."""
 
+import base64
+import hashlib
 import json
 from collections import namedtuple
 from contextlib import contextmanager
@@ -8,6 +10,7 @@ from unittest import mock
 from urllib.parse import parse_qsl, urlsplit
 
 import requests
+from livekit.api import AccessToken
 from livekit.protocol.models import ParticipantInfo
 from livekit.protocol.room import DeleteRoomResponse, ListParticipantsResponse
 
@@ -60,6 +63,16 @@ class FakeHTTP:
             yield self
 
 
+LIVEKIT_KEY = 'test-livekit-key'
+LIVEKIT_SECRET = 'test-livekit-secret-at-least-32-bytes'
+
+
+def sign_webhook(body, secret=LIVEKIT_SECRET):
+    """The Authorization header LiveKit sends with a webhook: a bare JWT, with no 'Bearer ' prefix."""
+    body_hash = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+    return AccessToken(LIVEKIT_KEY, secret).with_sha256(body_hash).to_jwt()
+
+
 class FakeRoomService:
     def __init__(self, owner):
         self._owner = owner
@@ -102,5 +115,9 @@ class FakeLiveKit:
 
     @contextmanager
     def installed(self):
-        with mock.patch('livestream.webhook_events.get_livekit_client', new=lambda: self):
+        with (
+            mock.patch('livestream.webhook_events.get_livekit_client', new=lambda: self),
+            mock.patch('livestream.services.LIVEKIT_API_KEY', new=LIVEKIT_KEY),
+            mock.patch('livestream.services.LIVEKIT_API_SECRET', new=LIVEKIT_SECRET),
+        ):
             yield self
