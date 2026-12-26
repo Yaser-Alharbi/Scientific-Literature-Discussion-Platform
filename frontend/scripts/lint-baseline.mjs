@@ -3,9 +3,7 @@
 // --update rewrites the baseline, but only to lower it; it refuses to raise any per-rule total.
 
 import { spawnSync } from 'node:child_process';
-import { createRequire } from 'node:module';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,37 +12,46 @@ const baselinePath = path.join(root, 'lint-baseline.json');
 const update = process.argv.includes('--update');
 
 function runLint() {
-  const dir = mkdtempSync(path.join(tmpdir(), 'lint-'));
-  const out = path.join(dir, 'report.json');
+  const oxlintBin = path.join(root, 'node_modules', 'oxlint', 'bin', 'oxlint');
+  // oxlint exits non-zero while baseline errors exist, so only the report matters.
+  const { stdout, stderr } = spawnSync(
+    process.execPath,
+    [oxlintBin, '--disable-nested-config', '-f', 'json', 'src'],
+    { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  let report;
   try {
-    const nextBin = createRequire(path.join(root, 'package.json')).resolve('next/dist/bin/next');
-    // Inline eslint-disable comments are ignored so they cannot hide a finding.
-    // next lint exits non-zero while baseline errors exist, so only the report matters.
-    spawnSync(process.execPath, [nextBin, 'lint', '--no-inline-config', '-f', 'json', '-o', out], {
-      cwd: root,
-      stdio: 'ignore',
-    });
-    if (!existsSync(out)) throw new Error('next lint produced no report');
-    return JSON.parse(readFileSync(out, 'utf8'));
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
+    report = JSON.parse(stdout);
+  } catch {
+    throw new Error(`oxlint produced no report\n${stdout ?? ''}${stderr ?? ''}`);
   }
+  if (!report.number_of_files) throw new Error('oxlint checked no files');
+  return report;
+}
+
+// .oxlintrc.json ignores eslint-disable comments, but oxlint has no option to ignore its own.
+function filesWithDisableComments() {
+  return readdirSync(path.join(root, 'src'), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && /\.[cm]?[jt]sx?$/.test(entry.name))
+    .map((entry) => path.join(entry.parentPath, entry.name))
+    .filter((file) => readFileSync(file, 'utf8').includes('oxlint-disable'))
+    .map((file) => path.relative(root, file).split(path.sep).join('/'));
 }
 
 // { "src/a.ts": { "rule-id": count } }, with paths relative to frontend/ and '/' separators
 function collect(report) {
   const found = {};
   const fatal = [];
-  for (const file of report) {
-    const rel = path.relative(root, file.filePath).split(path.sep).join('/');
-    for (const message of file.messages) {
-      if (!message.ruleId) {
-        fatal.push(`${rel}:${message.line}: ${message.message}`);
-        continue;
-      }
-      found[rel] ??= {};
-      found[rel][message.ruleId] = (found[rel][message.ruleId] ?? 0) + 1;
+  for (const { code, filename, labels, message } of report.diagnostics) {
+    const rel = filename.split(path.sep).join('/');
+    if (!code) {
+      fatal.push(`${rel}:${labels[0]?.span.line}: ${message}`);
+      continue;
     }
+    // "typescript(no-explicit-any)" -> "typescript/no-explicit-any"
+    const rule = code.replace(/^(.+)\((.+)\)$/, '$1/$2');
+    found[rel] ??= {};
+    found[rel][rule] = (found[rel][rule] ?? 0) + 1;
   }
   return { found, fatal };
 }
@@ -63,6 +70,13 @@ function sortedCopy(counts) {
     sorted[file] = Object.fromEntries(Object.entries(counts[file]).sort(([a], [b]) => a.localeCompare(b)));
   }
   return sorted;
+}
+
+const disabled = filesWithDisableComments();
+if (disabled.length) {
+  console.error('oxlint-disable comments are not allowed; they would hide findings from the baseline:');
+  for (const file of disabled) console.error(`  ${file}`);
+  process.exit(1);
 }
 
 let report;
