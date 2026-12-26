@@ -53,6 +53,7 @@ End-to-end through the real frontend, backend and Firebase, so run it against yo
 Frontend, from `frontend/` after `npm ci`:
 - `npm run lint` is a ratchet: it fails on any finding beyond `lint-baseline.json` (keyed by file and rule) and ignores `eslint-disable` comments. `npm run lint:full` prints the raw report. After fixing findings, `node scripts/lint-baseline.mjs --update` lowers the baseline; it refuses to raise it.
 - `npm run typecheck` runs `tsc --noEmit`.
+- `npm run test` runs `tests/*.test.ts` with Node's built-in runner. It needs Node 22.6 or newer for `--experimental-strip-types`.
 - `npm run build` needs the `NEXT_PUBLIC_*` variables from `.env.example` set (placeholder values are enough for a build), otherwise Firebase fails while prerendering `/Login`.
 
 ### The network guard
