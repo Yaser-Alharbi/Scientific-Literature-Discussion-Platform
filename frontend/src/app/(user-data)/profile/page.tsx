@@ -39,7 +39,6 @@ export default function ProfilePage() {
         last_name: user.last_name || ''
       });
     }
-    loadResearchInterests();
   }, [user]);
 
   // Load research interests from the backend
@@ -94,12 +93,8 @@ export default function ProfilePage() {
 
   const handleSave = async () => {
     try {
-      // console.log('Updating profile with data:', editableUser);
       
       await updateProfile(editableUser);
-      
-      // console.log('Profile updated, refreshing data');
-      await fetchProfile();
       
       setNotification({ message: 'Profile updated successfully!', isError: false, show: true });
       setEditMode(false);

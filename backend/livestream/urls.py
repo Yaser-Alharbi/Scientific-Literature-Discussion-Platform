@@ -2,8 +2,6 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
-    path('test/', views.test_endpoint, name='test_endpoint'),
-    path('test', views.test_endpoint, name='test_endpoint'),  
     path('rooms/', views.room_list, name='room_list'),
     path('rooms', views.room_list, name='room_list'),  
     path('rooms/create/', views.create_room, name='create_room'),
@@ -19,8 +17,6 @@ urlpatterns = [
     path('rooms/<str:room_id>/delete', views.delete_room, name='delete_room'),  
     path('webhook/', views.webhook, name='webhook'),
     path('webhook', views.webhook, name='webhook'),  
-    path('research-interests/', views.research_interests, name='research_interests'),
-    path('research-interests', views.research_interests, name='research_interests'),  
     path('rooms/<str:room_id>/shared-extracts/', views.get_room_extracts, name='get_room_extracts'),
     path('rooms/<str:room_id>/shared-extracts', views.get_room_extracts, name='get_room_extracts'),
     path('rooms/<str:room_id>/share-extract/', views.share_extract_in_room, name='share_extract_in_room'),

@@ -2,10 +2,9 @@
 import { useState, useEffect } from 'react';
 import { confirmPasswordReset, verifyPasswordResetCode, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import { api } from '@/lib/api';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
-
-const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
 
 export default function ResetPassword() {
   const [password, setPassword] = useState('');
@@ -26,7 +25,6 @@ export default function ResetPassword() {
       const mode = searchParams?.get('mode');
       const code = searchParams?.get('oobCode');
       
-      console.log('URL Parameters:', { mode, code });
       
       if (mode === 'resetPassword' && code) {
         setOobCode(code);
@@ -34,12 +32,10 @@ export default function ResetPassword() {
         try {
           // get email from Firebase using the reset code
           setVerifying(true);
-          console.log('Verifying reset code with Firebase');
           const emailFromCode = await verifyPasswordResetCode(auth, code);
           setEmail(emailFromCode);
-          console.log('Email retrieved from reset code:', emailFromCode);
           setVerifying(false);
-        } catch (err: any) {
+        } catch (err) {
           console.error('Error verifying reset code:', err);
           setError('Invalid or expired reset code. Please request a new reset link.');
           setVerifying(false);
@@ -65,44 +61,17 @@ export default function ResetPassword() {
       console.error('Password validation failed: password too short');
       return false;
     }
-    console.log('Password validation passed');
     return true;
   };
   
   const syncPasswordWithBackend = async (newPassword: string, userEmail: string) => {
-    console.log('Attempting to sync password with backend for email:', userEmail);
     try {
-      // log in to get a fresh token
-      console.log('signing in with new password to get token');
-      const userCredential = await signInWithEmailAndPassword(auth, userEmail, newPassword);
-      const token = await userCredential.user.getIdToken();
-      console.log('got token successfully');
-      
-      // call backend to sync the password
-      console.log('calling backend API to sync password');
-      const response = await fetch(`${API_URL}/api/sync-reset-password`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          email: userEmail,
-          password: newPassword
-        })
-      });
-      
-      const responseData = await response.json();
-      console.log('Backend response:', responseData);
-      
-      if (!response.ok) {
-        console.error('Backend sync failed:', responseData);
-        throw new Error('Failed to sync password with server');
-      }
-      
-      console.log('Password synced successfully with backend');
+      // signing in with the new password makes the user the current Firebase user, so the API client
+      // sends their token and the backend changes their own password
+      await signInWithEmailAndPassword(auth, userEmail, newPassword);
+      await api.syncResetPassword(newPassword);
       return true;
-    } catch (error: any) {
+    } catch (error) {
       console.error('Password sync error:', error);
       return false;
     }
@@ -124,20 +93,15 @@ export default function ResetPassword() {
     
     setIsLoading(true);
     setError(null);
-    console.log('Starting password reset process', { email, oobCode });
     
     try {
       // 1. update password in Firebase
-      console.log('confirming password reset with Firebase');
       await confirmPasswordReset(auth, oobCode, password);
-      console.log('Firebase password reset successful');
       
       // 2. sync with backend
-      console.log('syncing password with backend');
       const syncSuccess = await syncPasswordWithBackend(password, email);
       
       if (syncSuccess) {
-        console.log('Password reset complete and synced successfully');
         setSuccess(true);
         // redirect to login after 3 seconds
         setTimeout(() => {
@@ -147,9 +111,9 @@ export default function ResetPassword() {
         console.error('Backend sync failed after successful Firebase reset');
         setError('Password reset in Firebase succeeded but failed to sync with our system. Please contact support.');
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Password reset error:', err);
-      setError(err.message || 'Failed to reset password. The link may have expired.');
+      setError(err instanceof Error && err.message ? err.message : 'Failed to reset password. The link may have expired.');
     } finally {
       setIsLoading(false);
     }
