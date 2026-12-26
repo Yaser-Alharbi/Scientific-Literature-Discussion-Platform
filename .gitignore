@@ -610,3 +610,5 @@ yarn-error.log*
 
 results
 scripts
+!backend/scripts
+!frontend/scripts
