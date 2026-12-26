@@ -6,7 +6,7 @@ Status: `[ ]` todo, `[~]` in progress, `[x]` done. Tick a stage in its final PR 
 
 | # | Stage | Branch | Status |
 |---|---|---|---|
-| 1 | Room security | `stage-1-room-security` | [ ] |
+| 1 | Room security | `stage-1-room-security` | [x] |
 | 2 | Core fixes | `stage-2-core` | [ ] |
 | 3 | Security checks and full verification | `stage-3-security` | [ ] |
 | 4 | Looks | `stage-4-looks` | [ ] |
