@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index be4ed42..13e666c 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -353,7 +353,7 @@ def get_room_token(request, room_id):
+         grants = VideoGrants(
+             room=room_id,
+             room_join=True,
+-            room_admin=role == 'host',
++            room_admin=can_publish,
+             can_publish=can_publish,
+             can_subscribe=True,
+             can_publish_data=True  # chat

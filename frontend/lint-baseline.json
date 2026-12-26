@@ -6,10 +6,10 @@
     "react/no-unescaped-entities": 1
   },
   "src/app/(livestream)/room/[roomId]/page.tsx": {
-    "eslint/no-unused-vars": 12,
-    "react-hooks/exhaustive-deps": 2,
+    "eslint/no-unused-vars": 7,
+    "react-hooks/exhaustive-deps": 1,
     "react/no-unescaped-entities": 1,
-    "typescript/no-explicit-any": 21
+    "typescript/no-explicit-any": 4
   },
   "src/app/(livestream)/rooms/page.tsx": {
     "eslint/no-unused-vars": 2,
@@ -48,7 +48,7 @@
     "eslint/no-unused-vars": 1
   },
   "src/store/livestreamStore.ts": {
-    "typescript/no-explicit-any": 2
+    "typescript/no-explicit-any": 1
   },
   "src/store/paperStore.ts": {
     "eslint/no-unused-vars": 2,

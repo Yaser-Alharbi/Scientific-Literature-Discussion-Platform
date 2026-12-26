@@ -10,8 +10,9 @@ from livestream.webhook_events import (
 )
 
 
-def event(room='room-1', identity=None, name=None):
-    participant = {}
+def event(room='room-1', identity=None, name=None, can_publish=False):
+    # LiveKit leaves false values out of the JSON
+    participant = {'permission': {'canSubscribe': True, **({'canPublish': True} if can_publish else {})}}
     if identity is not None:
         participant['identity'] = identity
     if name is not None:
@@ -55,9 +56,42 @@ class ParticipantJoinedTests(LiveKitCase):
     def test_existing_participant_keeps_their_role(self):
         # catches: M07 (get_or_create replaced by create / role overwritten on rejoin)
         Participant.objects.create(room=self.room, user=self.carol, role='guest')
-        handle_participant_joined(event(identity=str(self.carol.id)))
+        handle_participant_joined(event(identity=str(self.carol.id), can_publish=True))
         self.assertEqual(Participant.objects.filter(room=self.room, user=self.carol).count(), 1)
         self.assertEqual(Participant.objects.get(room=self.room, user=self.carol).role, 'guest')
+
+    def test_host_without_a_row_is_saved_as_host(self):
+        # catches: the host of a reopened room saved as a viewer
+        self.host_row.delete()
+        handle_participant_joined(event(identity=str(self.host.id), can_publish=True))
+        self.assertEqual(Participant.objects.get(room=self.room, user=self.host).role, 'host')
+
+    def test_viewer_joining_with_an_old_guest_token_cannot_publish(self):
+        # catches: a demoted guest getting their camera back by reconnecting with the token from before
+        self.use_livekit()
+        handle_participant_joined(event(identity=str(self.alice.id), can_publish=True))
+        self.assertEqual(
+            [(r.room, r.identity, r.permission.can_publish) for r in self.livekit.update_requests],
+            [('room-1', str(self.alice.id), False)],
+        )
+
+    def test_guest_joining_with_an_old_viewer_token_can_publish(self):
+        # catches: a guest who reconnects shown as a guest while LiveKit refuses their camera
+        self.alice_row.role = 'guest'
+        self.alice_row.save()
+        self.use_livekit()
+        handle_participant_joined(event(identity=str(self.alice.id)))
+        self.assertEqual(
+            [(r.room, r.identity, r.permission.can_publish) for r in self.livekit.update_requests],
+            [('room-1', str(self.alice.id), True)],
+        )
+
+    def test_permissions_that_match_the_role_are_left_alone(self):
+        # catches: one LiveKit request for every join
+        self.use_livekit()
+        handle_participant_joined(event(identity=str(self.alice.id)))
+        handle_participant_joined(event(identity=str(self.host.id), can_publish=True))
+        self.assertEqual(self.livekit.update_requests, [])
 
     def test_unknown_user_adds_no_row(self):
         # catches: a row created for an identity that is not a user

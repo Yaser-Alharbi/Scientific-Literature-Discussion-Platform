@@ -49,7 +49,7 @@ interface LivestreamState {
   fetchRooms: () => Promise<void>;
   fetchParticipants: (roomId: string) => Promise<void>;
   createRoom: (title: string, research_interests: string[]) => Promise<Pick<Room, 'id' | 'room_id'>>;
-  joinRoom: (roomId: string, username: string, role?: string) => Promise<string | null>;
+  joinRoom: (roomId: string, username: string) => Promise<string | null>;
   leaveRoom: () => void;
   deleteRoom: (roomId: string) => Promise<boolean>;
   updateParticipantRole: (roomId: string, participantId: number | string, newRole: string) => Promise<boolean>;
@@ -201,13 +201,13 @@ export const useLivestreamStore = create<LivestreamState>()(
         }
       },
       
-      joinRoom: async (roomId, username, role = 'viewer') => {
+      joinRoom: async (roomId, username) => {
         const { setCurrentRoom, setToken, setConnectionStatus, fetchParticipants } = get();
         
         try {
           setConnectionStatus(true, false);
           
-          const data = await api.getRoomToken(roomId, username, role);
+          const data = await api.getRoomToken(roomId, username);
           
           if (data.token) {
             setToken(data.token);
@@ -319,21 +319,6 @@ export const useLivestreamStore = create<LivestreamState>()(
             setSharedExtracts(data.extracts);
           } else {
             setSharedExtracts([]);
-          }
-          
-          // still broadcast the request to make sure local and server state are in sync
-          const livekitRoom = (window as any).__lk_room;
-          if (livekitRoom?.localParticipant) {
-            const encoder = new TextEncoder();
-            const payload = encoder.encode(JSON.stringify({
-              type: 'request_extract_refresh',
-              roomId: roomId,
-              timestamp: Date.now()
-            }));
-            
-            livekitRoom.localParticipant.publishData(payload, {
-              reliable: true
-            });
           }
         } catch (error) {
           console.error('Error fetching shared extracts:', error);

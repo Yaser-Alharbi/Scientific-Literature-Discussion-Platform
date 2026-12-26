@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index be4ed42..85e37e3 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -608,8 +608,6 @@ def update_participant_role(request, room_id, participant_id):
+             set_can_publish(room_id, str(participant.user.id), participant.can_broadcast())
+         except Exception:
+             logger.exception("Error changing the role in LiveKit")
+-            participant.role = old_role
+-            participant.save()
+             return Response(
+                 {'error': 'Could not change the role. Please try again.'},
+                 status=status.HTTP_502_BAD_GATEWAY
