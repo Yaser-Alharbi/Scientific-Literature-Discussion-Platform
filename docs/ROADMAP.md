@@ -11,7 +11,7 @@ Direction: **fix and rebuild the core first; deploy last.** Same stack (Django, 
 | 1 | Repo hygiene | `hygiene` | `phase-1-hygiene` | [x] done, credentials verified by user (see `docs/audit.md`) |
 | 2 | Move/organize only | `organizer` | `phase-2-organizer` | [x] done and approved by user |
 | 3 | Tooling (lint, typecheck, test setup) | `tooling` | `phase-3-tooling` | [x] done, report in `docs/reports/phase-3.md` |
-| 4 | Core: foundations (shared infrastructure, auth, profile) | `core-foundations` | `phase-4-foundations` | [~] ready for your review and click-through, report in `docs/reports/phase-4.md` (tick `[x]` in the PR) |
+| 4 | Core: foundations (shared infrastructure, auth, profile) | `core-foundations` | `phase-4-foundations` | [x] built, **not tested with real Firebase** (see `docs/HANDOFF.md`), report in `docs/reports/phase-4.md` |
 | 5 | Core: paper search | `core-papers` | `phase-5-papers` | [ ] |
 | 6 | Core: extracts | `core-extracts` | `phase-6-extracts` | [ ] |
 | 7 | Core: rooms (live discussion) | `core-rooms` | `phase-7-rooms` | [ ] |
