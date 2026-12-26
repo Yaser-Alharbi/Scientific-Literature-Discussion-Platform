@@ -1,5 +1,5 @@
 diff --git a/backend/livestream/views.py b/backend/livestream/views.py
-index be4ed42..d5bf80b 100644
+index 07aff92..2d87560 100644
 --- a/backend/livestream/views.py
 +++ b/backend/livestream/views.py
 @@ -605,7 +605,7 @@ def update_participant_role(request, room_id, participant_id):
@@ -10,4 +10,4 @@ index be4ed42..d5bf80b 100644
 +            set_can_publish(room_id, str(participant.user.id), True)
          except Exception:
              logger.exception("Error changing the role in LiveKit")
-             participant.role = old_role
+             # update() and not save(), which would insert the row again if the person has just left

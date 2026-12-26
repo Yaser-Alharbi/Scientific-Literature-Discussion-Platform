@@ -1,6 +1,8 @@
 # backend/livestream/tests/test_room_views.py
 """Who may delete a room, who may publish in it, and what the public room endpoints reveal about people."""
 
+from unittest import mock
+
 from livekit.api import TokenVerifier
 
 from authentication.models import User
@@ -150,6 +152,20 @@ class RoleChangeTests(RoomViewCase):
             response = self.change('viewer')
         self.assertEqual((response.status_code, response.json()), (502, {'error': 'Could not change the role. Please try again.'}))
         self.assertEqual(self.saved_role(), 'guest')
+
+    def test_person_who_leaves_during_a_failed_demotion_does_not_come_back_as_a_guest(self):
+        # catches: the old role saved with save(), which inserts the row again after the leave webhook deleted it
+        self.bob_row.role = 'guest'
+        self.bob_row.save()
+
+        def leave_and_fail(*args):
+            Participant.objects.filter(pk=self.bob_row.pk).delete()
+            raise RuntimeError('participant not found')
+
+        # patched here because the LiveKit fake runs in an event loop, where the ORM is not allowed
+        with mock.patch('livestream.views.set_can_publish', leave_and_fail), self.assertLogs('livestream.views', level='ERROR'):
+            self.assertEqual(self.change('viewer').status_code, 502)
+        self.assertFalse(Participant.objects.filter(user=self.bob).exists())
 
 
 class DisplayNameTests(RoomViewCase):

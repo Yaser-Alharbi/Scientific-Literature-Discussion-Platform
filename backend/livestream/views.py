@@ -608,8 +608,8 @@ def update_participant_role(request, room_id, participant_id):
             set_can_publish(room_id, str(participant.user.id), participant.can_broadcast())
         except Exception:
             logger.exception("Error changing the role in LiveKit")
-            participant.role = old_role
-            participant.save()
+            # update() and not save(), which would insert the row again if the person has just left
+            Participant.objects.filter(pk=participant.pk).update(role=old_role)
             return Response(
                 {'error': 'Could not change the role. Please try again.'},
                 status=status.HTTP_502_BAD_GATEWAY
