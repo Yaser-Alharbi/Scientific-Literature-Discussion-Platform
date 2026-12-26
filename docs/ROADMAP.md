@@ -134,3 +134,4 @@ Settled choices. Do not reopen them without the user.
 Findings outside the current stage go here, with the stage they belong to.
 - **Stage 3:** Python 3.13 cannot install `requirements.txt`, because `psycopg2-binary==2.9.9` has no build for it. Use 3.12 until dependencies are reviewed.
 - **Stage 3:** `requirements.txt` installs Selenium and debug-toolbar in production.
+- **Stage 2:** A host who reloads the page or opens the room in a second tab ends the room for everyone, because `handle_participant_left` treats any host disconnect as leaving. Stage 1 made this reachable: LiveKit webhooks were always rejected before, so the handler never ran. Fix it in the `handle_participant_left` rewrite.

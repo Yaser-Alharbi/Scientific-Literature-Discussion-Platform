@@ -8,6 +8,7 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from django.views.decorators.csrf import csrf_exempt
+from google.protobuf.json_format import ParseError
 from livekit.api import AccessToken, VideoGrants
 # Import the correct proto modules
 from livekit.api.room_service import CreateRoomRequest, DeleteRoomRequest
@@ -19,7 +20,7 @@ from papers.models import PaperExtract
 logger = logging.getLogger(__name__)
 
 from .webhook_events import handle_room_finished, handle_participant_joined, handle_participant_left
-from .services import LIVEKIT_API_KEY, LIVEKIT_API_SECRET, sync_livekit, get_livekit_client
+from .services import LIVEKIT_API_KEY, LIVEKIT_API_SECRET, sync_livekit, get_livekit_client, get_webhook_receiver
 
 @api_view(['GET'])
 @permission_classes([AllowAny])  # Temporarily allow any user for testing
@@ -424,7 +425,7 @@ def get_room_token(request, room_id):
 
 @csrf_exempt
 @api_view(['POST', 'GET'])
-@authentication_classes([])  # the bearer token is LiveKit's, not a Firebase ID token
+@authentication_classes([])  # the token is LiveKit's, not a Firebase ID token
 @permission_classes([AllowAny])
 def webhook(request):
     """Handle LiveKit webhooks for participant and room events"""
@@ -438,28 +439,26 @@ def webhook(request):
                 status=status.HTTP_200_OK
             )
         
-        auth_header = request.headers.get('Authorization', '')
+        body = request.body.decode('utf-8')
+        receiver = get_webhook_receiver()
         
-        if not auth_header or not auth_header.startswith('Bearer '):
-            logger.error("Webhook received with invalid authorization header")
-            return Response(
-                {'error': 'Invalid authorization header'},
-                status=status.HTTP_401_UNAUTHORIZED
-            )
-        
-        # Parse the request body
-        body_data = request.body
-        
-        
-        # Parse JSON data
+        # LiveKit sends the bare token, without a 'Bearer ' prefix
         try:
-            event_data = json.loads(body_data.decode('utf-8'))
-        except json.JSONDecodeError as e:
+            receiver.receive(body, request.headers.get('Authorization', ''))
+        except ParseError as e:
             logger.exception("[WEBHOOK] Error parsing JSON data")
             return Response(
                 {'error': f'Invalid JSON data: {str(e)}'},
                 status=status.HTTP_400_BAD_REQUEST
             )
+        except Exception as e:  # the receiver raises a bare Exception when the body does not match the token
+            logger.error("Webhook rejected: %s", e)
+            return Response(
+                {'error': 'Invalid authorization header'},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+        
+        event_data = json.loads(body)
         
         # Get the event type
         event_type = event_data.get('event')
