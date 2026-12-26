@@ -31,14 +31,14 @@ test('deleting a room sends the host\'s token', async () => {
 test('joining, listing participants, creating, sharing and role changes send the token', async () => {
   // catches: a signed-in user treated as an anonymous visitor
   const { rooms, calls } = setup();
-  await rooms.getRoomToken('7', 'guest-user', 'viewer');
+  await rooms.getRoomToken('7', 'guest-user');
   await rooms.getParticipants('7');
   await rooms.createRoom('Papers', ['ML']);
   await rooms.shareExtract('7', { title: 'T' });
   await rooms.updateParticipantRole('7', 3, 'guest');
   assert.deepEqual(calls.map((call) => call.authorization), Array(5).fill('Bearer fresh'));
   assert.deepEqual(calls.map((call) => `${call.method} ${call.url.slice('http://api.test/api/livestream/rooms'.length)}`), [
-    'GET /7/token?username=guest-user&role=viewer',
+    'GET /7/token?username=guest-user',
     'GET /7/participants/',
     'POST /create',
     'POST /7/share-extract/',
@@ -58,6 +58,6 @@ test('the public room list and shared extracts send no token', async () => {
 
 test('names and room ids are escaped in the URL', async () => {
   const { rooms, calls } = setup();
-  await rooms.getRoomToken('a/b', 'x&role=host', 'viewer');
-  assert.equal(calls[0].url, 'http://api.test/api/livestream/rooms/a%2Fb/token?username=x%26role%3Dhost&role=viewer');
+  await rooms.getRoomToken('a/b', 'x&role=host');
+  assert.equal(calls[0].url, 'http://api.test/api/livestream/rooms/a%2Fb/token?username=x%26role%3Dhost');
 });

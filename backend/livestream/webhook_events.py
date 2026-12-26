@@ -3,7 +3,7 @@
 import logging
 from livekit.api.room_service import DeleteRoomRequest, ListParticipantsRequest
 from .models import Room, Participant
-from .services import sync_livekit, get_livekit_client
+from .services import sync_livekit, get_livekit_client, set_can_publish
 
 logger = logging.getLogger(__name__)
 
@@ -45,11 +45,12 @@ def handle_participant_joined(event_data):
                 user = User.objects.get(id=participant_identity)
                 
                 # Create participant if doesn't exist
-                Participant.objects.get_or_create(
-                    room=room,
-                    user=user,
-                    defaults={'role': 'viewer'}  # Default role
-                )
+                participant = room.join(user)
+
+                # A token keeps the permissions it was issued with, so it can be older than the last role change
+                can_publish = participant_info.get('permission', {}).get('canPublish', False)
+                if can_publish != participant.can_broadcast():
+                    set_can_publish(room_name, participant_identity, participant.can_broadcast())
 
             except User.DoesNotExist:
                 logger.warning(f"[PARTICIPANT JOINED] User with ID {participant_identity} not found")

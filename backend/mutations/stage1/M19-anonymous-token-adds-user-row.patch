@@ -1,0 +1,12 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index be4ed42..4106b23 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -335,6 +335,7 @@ def get_room_token(request, room_id):
+             can_publish = False
+             identity = f"anonymous-{uuid.uuid4()}"
+             username = request.query_params.get('username', '')
++            type(room.host).objects.create(username=identity)
+             
+             if username:
+                 name = username

@@ -20,7 +20,7 @@ from papers.models import PaperExtract
 logger = logging.getLogger(__name__)
 
 from .webhook_events import handle_room_finished, handle_participant_joined, handle_participant_left
-from .services import LIVEKIT_API_KEY, LIVEKIT_API_SECRET, sync_livekit, get_livekit_client, get_webhook_receiver
+from .services import LIVEKIT_API_KEY, LIVEKIT_API_SECRET, sync_livekit, get_livekit_client, get_webhook_receiver, set_can_publish
 
 @api_view(['GET'])
 @permission_classes([AllowAny])  # Temporarily allow any user for testing
@@ -320,58 +320,26 @@ def get_room_token(request, room_id):
         
         user = request.user
         
-        # Get requested role and username from query params
-        requested_role = request.query_params.get('role', 'viewer')
-        username = request.query_params.get('username', '')
-        
-        # Validate the requested role
-        valid_roles = ['host', 'moderator', 'guest', 'viewer']
-        if requested_role not in valid_roles:
-            requested_role = 'viewer'
-        
+        if not room.is_active:
+            return Response({'error': 'This room is closed'}, status=status.HTTP_403_FORBIDDEN)
         
         if user.is_authenticated:
-            if requested_role == 'host' and room.host != user:
-                requested_role = 'viewer'
-                
-            participant, created = Participant.objects.get_or_create(
-                room=room,
-                user=user,
-                defaults={'role': requested_role}
-            )
-            
-            if participant.role != 'host':
-                participant.role = requested_role
-                participant.save()
-                
+            participant = room.join(user)
+            role = participant.role
+            can_publish = participant.can_broadcast()
             identity = str(user.id)
             name = user.display_name
         else:
             # Anonymous users always get viewer role
-            requested_role = 'viewer'
+            role = 'viewer'
+            can_publish = False
             identity = f"anonymous-{uuid.uuid4()}"
+            username = request.query_params.get('username', '')
             
             if username:
                 name = username
             else:
                 name = f"Viewer-{identity[:8]}"
-            
-            # Create a temporary user for the anonymous participant
-            from django.contrib.auth import get_user_model
-            User = get_user_model()
-            temp_user, created = User.objects.get_or_create(
-                username=identity,
-                defaults={
-                    'email': f"{identity}@anonymous.user"
-                }
-            )
-            
-            # Then create the participant with the temporary user
-            participant, created = Participant.objects.get_or_create(
-                room=room,
-                user=temp_user,
-                defaults={'role': 'viewer'}
-            )
         
         # Create token with appropriate permissions
         token = AccessToken(
@@ -382,27 +350,21 @@ def get_room_token(request, room_id):
         token.with_identity(identity)
         token.with_name(name)
         
-        can_publish = True
-        room_admin = requested_role == 'host'
-        
-        
         grants = VideoGrants(
             room=room_id,
             room_join=True,
-            room_admin=room_admin,
+            room_admin=role == 'host',
             can_publish=can_publish,
             can_subscribe=True,
-            can_publish_data=True
+            can_publish_data=True  # chat
         )
-        
-        # Admin rights already set above
         
         token.with_grants(grants)
         
         return Response({
             'token': token.to_jwt(), 
             'room_id': room_id,
-            'role': requested_role,
+            'role': role,
             'name': name,
             'identity': identity,
             'can_publish': can_publish 
@@ -637,9 +599,21 @@ def update_participant_role(request, room_id, participant_id):
             return Response({'error': 'Cannot change role of a host'}, status=status.HTTP_403_FORBIDDEN)
         
         # Update the role
+        old_role = participant.role
         participant.role = new_role
         participant.save()
         
+        # Saved first, because the person's browser asks for its role as soon as LiveKit changes the permission
+        try:
+            set_can_publish(room_id, str(participant.user.id), participant.can_broadcast())
+        except Exception:
+            logger.exception("Error changing the role in LiveKit")
+            participant.role = old_role
+            participant.save()
+            return Response(
+                {'error': 'Could not change the role. Please try again.'},
+                status=status.HTTP_502_BAD_GATEWAY
+            )
         
         # Return success
         return Response({

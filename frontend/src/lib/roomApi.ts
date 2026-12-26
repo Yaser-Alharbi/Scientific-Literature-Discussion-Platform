@@ -17,9 +17,9 @@ export const createRoomApi = (client: ReturnType<typeof createApiClient>) => ({
     ),
 
   /** `username` names visitors who are not signed in; the server uses the profile name for everyone else. */
-  getRoomToken: (roomId: string, username: string, role: string) =>
+  getRoomToken: (roomId: string, username: string) =>
     client.request<{ token: string; role: string }>(
-      roomPath(roomId, `token?${new URLSearchParams({ username, role })}`),
+      roomPath(roomId, `token?${new URLSearchParams({ username })}`),
     ),
 
   createRoom: (name: string, researchInterests: string[]) =>

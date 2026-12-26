@@ -91,6 +91,12 @@ class FakeRoomService:
             raise self._owner.delete_error
         return DeleteRoomResponse()
 
+    async def update_participant(self, request):
+        self._owner.update_requests.append(request)
+        if self._owner.update_error:
+            raise self._owner.update_error
+        return ParticipantInfo(identity=request.identity, permission=request.permission)
+
 
 class FakeLiveKit:
     """Async-context-manager stand-in for livekit.api.LiveKitAPI with only the room calls we use.
@@ -99,12 +105,14 @@ class FakeLiveKit:
     the handlers run it inside an event loop, where ORM access is not allowed.
     """
 
-    def __init__(self, remaining=0, list_error=None, delete_error=None):
+    def __init__(self, remaining=0, list_error=None, delete_error=None, update_error=None):
         self.remaining = remaining
         self.list_error = list_error
         self.delete_error = delete_error
+        self.update_error = update_error
         self.list_requests = []
         self.delete_requests = []
+        self.update_requests = []
         self.room = FakeRoomService(self)
 
     async def __aenter__(self):
@@ -118,6 +126,7 @@ class FakeLiveKit:
         with (
             mock.patch('livestream.webhook_events.get_livekit_client', new=lambda: self),
             mock.patch('livestream.views.get_livekit_client', new=lambda: self),
+            mock.patch('livestream.services.get_livekit_client', new=lambda: self),
             mock.patch('livestream.views.LIVEKIT_API_KEY', new=LIVEKIT_KEY),
             mock.patch('livestream.views.LIVEKIT_API_SECRET', new=LIVEKIT_SECRET),
             mock.patch('livestream.services.LIVEKIT_API_KEY', new=LIVEKIT_KEY),

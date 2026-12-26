@@ -27,6 +27,14 @@ class Room(models.Model):
         except Participant.DoesNotExist:
             return None
 
+    def join(self, user):
+        """The user's Participant row, created as host or viewer on their first visit."""
+        participant, _ = self.participants.get_or_create(
+            user=user,
+            defaults={'role': 'host' if self.is_host(user) else 'viewer'}
+        )
+        return participant
+
 class Participant(models.Model):
     ROLE_CHOICES = [
         ('host', 'Host'),

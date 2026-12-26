@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index be4ed42..d5bf80b 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -605,7 +605,7 @@ def update_participant_role(request, room_id, participant_id):
+         
+         # Saved first, because the person's browser asks for its role as soon as LiveKit changes the permission
+         try:
+-            set_can_publish(room_id, str(participant.user.id), participant.can_broadcast())
++            set_can_publish(room_id, str(participant.user.id), True)
+         except Exception:
+             logger.exception("Error changing the role in LiveKit")
+             participant.role = old_role
