@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 811b7d1..9c9c612 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -444,7 +444,7 @@ def webhook(request):
+         
+         # LiveKit sends the bare token, without a 'Bearer ' prefix
+         try:
+-            receiver.receive(body, request.headers.get('Authorization', ''))
++            receiver.receive(body, request.headers.get('Authorization', '')[len('Bearer '):])
+         except ParseError as e:
+             logger.exception("[WEBHOOK] Error parsing JSON data")
+             return Response(

@@ -8,6 +8,7 @@ from rest_framework.decorators import api_view, authentication_classes, permissi
 from rest_framework.permissions import IsAuthenticated, AllowAny
 from rest_framework.response import Response
 from django.views.decorators.csrf import csrf_exempt
+from google.protobuf.json_format import ParseError
 from livekit.api import AccessToken, VideoGrants
 # Import the correct proto modules
 from livekit.api.room_service import CreateRoomRequest, DeleteRoomRequest
@@ -19,7 +20,7 @@ from papers.models import PaperExtract
 logger = logging.getLogger(__name__)
 
 from .webhook_events import handle_room_finished, handle_participant_joined, handle_participant_left
-from .services import LIVEKIT_API_KEY, LIVEKIT_API_SECRET, sync_livekit, get_livekit_client
+from .services import LIVEKIT_API_KEY, LIVEKIT_API_SECRET, sync_livekit, get_livekit_client, get_webhook_receiver, set_can_publish
 
 @api_view(['GET'])
 @permission_classes([AllowAny])  # Temporarily allow any user for testing
@@ -32,14 +33,6 @@ def room_list(request):
         # Count participants
         participant_count = Participant.objects.filter(room=room).count()
         
-        # Get host details - use full name if available
-        host_name = "Unknown"
-        if room.host:
-            if room.host.first_name or room.host.last_name:
-                host_name = f"{room.host.first_name} {room.host.last_name}".strip()
-            else:
-                host_name = room.host.username
-        
         # Get research interests
         research_interests = [interest.name for interest in room.research_interests.all()]
         
@@ -49,7 +42,7 @@ def room_list(request):
             'title': room.name,
             'numParticipants': participant_count,
             'hostId': str(room.host.id) if room.host else None,
-            'hostName': host_name,
+            'hostName': room.host.display_name if room.host else 'Unknown',
             'createdAt': room.created_at.isoformat(),
             'isActive': room.is_active,
             'research_interests': research_interests
@@ -114,7 +107,7 @@ def room_participants(request, room_id):
             participants_data.append({
                 'id': participant.id,
                 'userId': participant.user.id,
-                'username': participant.user.username,
+                'displayName': participant.user.display_name,
                 'role': participant.role,
                 'joinedAt': participant.joined_at,
                 'lastActive': participant.last_active,
@@ -133,7 +126,7 @@ def room_participants(request, room_id):
             participants_data.append({
                 'id': 'temp-' + str(user.id),
                 'userId': user.id,
-                'username': user.username,
+                'displayName': user.display_name,
                 'role': current_user_role,
                 'joinedAt': timezone.now().isoformat(),
                 'lastActive': timezone.now().isoformat(),
@@ -155,15 +148,13 @@ def room_participants(request, room_id):
         )
 
 @api_view(['DELETE'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def delete_room(request, room_id):
     """Delete a room and clean up resources"""
     try:
         room = Room.objects.get(room_id=room_id)
         
-        # Check if authenticated user is host
-        user = request.user
-        if user.is_authenticated and room.host != user:
+        if room.host != request.user:
             return Response(
                 {'error': 'Only the host can delete a room'},
                 status=status.HTTP_403_FORBIDDEN
@@ -329,58 +320,26 @@ def get_room_token(request, room_id):
         
         user = request.user
         
-        # Get requested role and username from query params
-        requested_role = request.query_params.get('role', 'viewer')
-        username = request.query_params.get('username', '')
-        
-        # Validate the requested role
-        valid_roles = ['host', 'moderator', 'guest', 'viewer']
-        if requested_role not in valid_roles:
-            requested_role = 'viewer'
-        
+        if not room.is_active:
+            return Response({'error': 'This room is closed'}, status=status.HTTP_403_FORBIDDEN)
         
         if user.is_authenticated:
-            if requested_role == 'host' and room.host != user:
-                requested_role = 'viewer'
-                
-            participant, created = Participant.objects.get_or_create(
-                room=room,
-                user=user,
-                defaults={'role': requested_role}
-            )
-            
-            if participant.role != 'host':
-                participant.role = requested_role
-                participant.save()
-                
+            participant = room.join(user)
+            role = participant.role
+            can_publish = participant.can_broadcast()
             identity = str(user.id)
-            name = user.username
+            name = user.display_name
         else:
             # Anonymous users always get viewer role
-            requested_role = 'viewer'
+            role = 'viewer'
+            can_publish = False
             identity = f"anonymous-{uuid.uuid4()}"
+            username = request.query_params.get('username', '')
             
             if username:
                 name = username
             else:
                 name = f"Viewer-{identity[:8]}"
-            
-            # Create a temporary user for the anonymous participant
-            from django.contrib.auth import get_user_model
-            User = get_user_model()
-            temp_user, created = User.objects.get_or_create(
-                username=identity,
-                defaults={
-                    'email': f"{identity}@anonymous.user"
-                }
-            )
-            
-            # Then create the participant with the temporary user
-            participant, created = Participant.objects.get_or_create(
-                room=room,
-                user=temp_user,
-                defaults={'role': 'viewer'}
-            )
         
         # Create token with appropriate permissions
         token = AccessToken(
@@ -391,27 +350,21 @@ def get_room_token(request, room_id):
         token.with_identity(identity)
         token.with_name(name)
         
-        can_publish = True
-        room_admin = requested_role == 'host'
-        
-        
         grants = VideoGrants(
             room=room_id,
             room_join=True,
-            room_admin=room_admin,
+            room_admin=role == 'host',
             can_publish=can_publish,
             can_subscribe=True,
-            can_publish_data=True
+            can_publish_data=True  # chat
         )
-        
-        # Admin rights already set above
         
         token.with_grants(grants)
         
         return Response({
             'token': token.to_jwt(), 
             'room_id': room_id,
-            'role': requested_role,
+            'role': role,
             'name': name,
             'identity': identity,
             'can_publish': can_publish 
@@ -424,7 +377,7 @@ def get_room_token(request, room_id):
 
 @csrf_exempt
 @api_view(['POST', 'GET'])
-@authentication_classes([])  # the bearer token is LiveKit's, not a Firebase ID token
+@authentication_classes([])  # the token is LiveKit's, not a Firebase ID token
 @permission_classes([AllowAny])
 def webhook(request):
     """Handle LiveKit webhooks for participant and room events"""
@@ -438,28 +391,26 @@ def webhook(request):
                 status=status.HTTP_200_OK
             )
         
-        auth_header = request.headers.get('Authorization', '')
+        body = request.body.decode('utf-8')
+        receiver = get_webhook_receiver()
         
-        if not auth_header or not auth_header.startswith('Bearer '):
-            logger.error("Webhook received with invalid authorization header")
-            return Response(
-                {'error': 'Invalid authorization header'},
-                status=status.HTTP_401_UNAUTHORIZED
-            )
-        
-        # Parse the request body
-        body_data = request.body
-        
-        
-        # Parse JSON data
+        # LiveKit sends the bare token, without a 'Bearer ' prefix
         try:
-            event_data = json.loads(body_data.decode('utf-8'))
-        except json.JSONDecodeError as e:
+            receiver.receive(body, request.headers.get('Authorization', ''))
+        except ParseError as e:
             logger.exception("[WEBHOOK] Error parsing JSON data")
             return Response(
                 {'error': f'Invalid JSON data: {str(e)}'},
                 status=status.HTTP_400_BAD_REQUEST
             )
+        except Exception as e:  # the receiver raises a bare Exception when the body does not match the token
+            logger.error("Webhook rejected: %s", e)
+            return Response(
+                {'error': 'Invalid authorization header'},
+                status=status.HTTP_401_UNAUTHORIZED
+            )
+        
+        event_data = json.loads(body)
         
         # Get the event type
         event_type = event_data.get('event')
@@ -551,7 +502,7 @@ def share_extract_in_room(request, room_id):
                 'publication_link': shared_extract.link,
                 'extract': shared_extract.extract,
                 'page_number': shared_extract.page_number,
-                'shared_by': shared_extract.shared_by.username,
+                'shared_by': shared_extract.shared_by.display_name,
                 'shared_at': shared_extract.shared_at.isoformat()
             }
         }, status=status.HTTP_201_CREATED)
@@ -592,7 +543,7 @@ def get_room_extracts(request, room_id):
                 'publication_link': extract.link,  # Use link as fallback
                 'extract': extract.extract,
                 'page_number': extract.page_number,
-                'shared_by': extract.shared_by.username,
+                'shared_by': extract.shared_by.display_name,
                 'shared_at': extract.shared_at.isoformat()
             })
         
@@ -648,9 +599,21 @@ def update_participant_role(request, room_id, participant_id):
             return Response({'error': 'Cannot change role of a host'}, status=status.HTTP_403_FORBIDDEN)
         
         # Update the role
+        old_role = participant.role
         participant.role = new_role
         participant.save()
         
+        # Saved first, because the person's browser asks for its role as soon as LiveKit changes the permission
+        try:
+            set_can_publish(room_id, str(participant.user.id), participant.can_broadcast())
+        except Exception:
+            logger.exception("Error changing the role in LiveKit")
+            # update() and not save(), which would insert the row again if the person has just left
+            Participant.objects.filter(pk=participant.pk).update(role=old_role)
+            return Response(
+                {'error': 'Could not change the role. Please try again.'},
+                status=status.HTTP_502_BAD_GATEWAY
+            )
         
         # Return success
         return Response({
@@ -659,7 +622,7 @@ def update_participant_role(request, room_id, participant_id):
             'participant': {
                 'id': participant.id,
                 'userId': participant.user.id,
-                'username': participant.user.username,
+                'displayName': participant.user.display_name,
                 'role': participant.role
             }
         })

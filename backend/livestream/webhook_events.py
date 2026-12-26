@@ -3,7 +3,7 @@
 import logging
 from livekit.api.room_service import DeleteRoomRequest, ListParticipantsRequest
 from .models import Room, Participant
-from .services import sync_livekit, get_livekit_client
+from .services import sync_livekit, get_livekit_client, set_can_publish
 
 logger = logging.getLogger(__name__)
 
@@ -45,11 +45,12 @@ def handle_participant_joined(event_data):
                 user = User.objects.get(id=participant_identity)
                 
                 # Create participant if doesn't exist
-                Participant.objects.get_or_create(
-                    room=room,
-                    user=user,
-                    defaults={'role': 'viewer'}  # Default role
-                )
+                participant = room.join(user)
+
+                # A token keeps the permissions it was issued with, so it can be older than the last role change
+                can_publish = participant_info.get('permission', {}).get('canPublish', False)
+                if can_publish != participant.can_broadcast():
+                    set_can_publish(room_name, participant_identity, participant.can_broadcast())
 
             except User.DoesNotExist:
                 logger.warning(f"[PARTICIPANT JOINED] User with ID {participant_identity} not found")
@@ -64,7 +65,6 @@ def handle_participant_left(event_data):
     
     room_name = room_info.get('name')
     participant_identity = participant_info.get('identity')
-    participant_name = participant_info.get('name', 'Unknown')
     
     
     if room_name:
@@ -72,7 +72,7 @@ def handle_participant_left(event_data):
             room = Room.objects.get(room_id=room_name)
             
             # Remove participant from database if they exist
-            if participant_identity or participant_name:
+            if participant_identity:
                 from django.contrib.auth import get_user_model
                 User = get_user_model()
                 
@@ -111,38 +111,6 @@ def handle_participant_left(event_data):
                                         
                         except User.DoesNotExist:
                             logger.warning(f"[PARTICIPANT LEFT] User with ID {participant_identity} not found")
-                    
-                    # If not found by ID, try by username/name
-                    if participant_name and participant_name != 'Unknown':
-                        # Find users with matching username
-                        matching_users = User.objects.filter(username=participant_name)
-                        
-                        if matching_users.exists():
-                            for user in matching_users:
-                                Participant.objects.filter(room=room, user=user).delete()
-                                
-                                # Check if the user was a host
-                                if room.host == user:
-                                    
-                                    # Handle host leaving - mark room inactive and delete all participants
-                                    room.is_active = False
-                                    room.save()
-                                    
-                                    # Delete all participants for this room
-                                    Participant.objects.filter(room=room).delete()
-                                    
-                                    # Delete the LiveKit room
-                                    try:
-                                        @sync_livekit
-                                        async def delete_livekit_room():
-                                            async with get_livekit_client() as client:
-                                                await client.room.delete_room(
-                                                    DeleteRoomRequest(room=room_name)
-                                                )
-                                        
-                                        delete_livekit_room()
-                                    except Exception:
-                                        logger.exception("[PARTICIPANT LEFT] Error deleting LiveKit room")
                     
                     # Fallback: try to find anonymous participants
                     if participant_identity and participant_identity.startswith('anonymous-'):

@@ -1,6 +1,8 @@
 # backend/testsupport/fakes.py
 """Fakes for the external boundaries: HTTP (SerpAPI, CrossRef, Unpaywall) and LiveKit."""
 
+import base64
+import hashlib
 import json
 from collections import namedtuple
 from contextlib import contextmanager
@@ -8,6 +10,7 @@ from unittest import mock
 from urllib.parse import parse_qsl, urlsplit
 
 import requests
+from livekit.api import AccessToken
 from livekit.protocol.models import ParticipantInfo
 from livekit.protocol.room import DeleteRoomResponse, ListParticipantsResponse
 
@@ -60,6 +63,16 @@ class FakeHTTP:
             yield self
 
 
+LIVEKIT_KEY = 'test-livekit-key'
+LIVEKIT_SECRET = 'test-livekit-secret-at-least-32-bytes'
+
+
+def sign_webhook(body, secret=LIVEKIT_SECRET):
+    """The Authorization header LiveKit sends with a webhook: a bare JWT, with no 'Bearer ' prefix."""
+    body_hash = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+    return AccessToken(LIVEKIT_KEY, secret).with_sha256(body_hash).to_jwt()
+
+
 class FakeRoomService:
     def __init__(self, owner):
         self._owner = owner
@@ -78,6 +91,12 @@ class FakeRoomService:
             raise self._owner.delete_error
         return DeleteRoomResponse()
 
+    async def update_participant(self, request):
+        self._owner.update_requests.append(request)
+        if self._owner.update_error:
+            raise self._owner.update_error
+        return ParticipantInfo(identity=request.identity, permission=request.permission)
+
 
 class FakeLiveKit:
     """Async-context-manager stand-in for livekit.api.LiveKitAPI with only the room calls we use.
@@ -86,12 +105,14 @@ class FakeLiveKit:
     the handlers run it inside an event loop, where ORM access is not allowed.
     """
 
-    def __init__(self, remaining=0, list_error=None, delete_error=None):
+    def __init__(self, remaining=0, list_error=None, delete_error=None, update_error=None):
         self.remaining = remaining
         self.list_error = list_error
         self.delete_error = delete_error
+        self.update_error = update_error
         self.list_requests = []
         self.delete_requests = []
+        self.update_requests = []
         self.room = FakeRoomService(self)
 
     async def __aenter__(self):
@@ -102,5 +123,13 @@ class FakeLiveKit:
 
     @contextmanager
     def installed(self):
-        with mock.patch('livestream.webhook_events.get_livekit_client', new=lambda: self):
+        with (
+            mock.patch('livestream.webhook_events.get_livekit_client', new=lambda: self),
+            mock.patch('livestream.views.get_livekit_client', new=lambda: self),
+            mock.patch('livestream.services.get_livekit_client', new=lambda: self),
+            mock.patch('livestream.views.LIVEKIT_API_KEY', new=LIVEKIT_KEY),
+            mock.patch('livestream.views.LIVEKIT_API_SECRET', new=LIVEKIT_SECRET),
+            mock.patch('livestream.services.LIVEKIT_API_KEY', new=LIVEKIT_KEY),
+            mock.patch('livestream.services.LIVEKIT_API_SECRET', new=LIVEKIT_SECRET),
+        ):
             yield self

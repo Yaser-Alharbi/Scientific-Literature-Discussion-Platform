@@ -37,6 +37,8 @@ For each test you wrote, mentally (or actually) apply realistic bugs to the prod
 - Run the whole project suite before calling anything done, not just the new test file, and name any failure.
 
 ## Running the checks
+GitHub Actions runs every check below except the shuffled run, the Selenium suite and `mutation_check.py` on each PR (`.github/workflows/checks.yml`). It uses no real keys.
+
 Backend (Python 3.12; 3.11 also works; 3.13 does not, see the parking lot), from `backend/`, in a venv with `pip install -r requirements.txt`:
 - `python manage.py test` runs the browserless suite on SQLite. It needs no `.env` and no `SECRET_KEY`; the runner supplies a test-only key. The Selenium class in `authentication/tests.py` is skipped unless `RUN_SELENIUM=1` (see "Running the Selenium suite" below).
 - `python manage.py test --shuffle 1` (any seed) must also pass: tests may not depend on each other or on a warm cache.
@@ -50,10 +52,10 @@ End-to-end through the real frontend, backend and Firebase, so run it against yo
 3. Chrome installed; Selenium 4 fetches a matching driver itself.
 4. `cd backend && RUN_SELENIUM=1 python manage.py test authentication.tests` runs headless. Add `SELENIUM_HEADED=1` to watch the browser, `FRONTEND_URL=http://host:port` if the frontend is elsewhere.
 
-Frontend, from `frontend/` after `npm ci`:
-- `npm run lint` is a ratchet: it fails on any finding beyond `lint-baseline.json` (keyed by file and rule) and ignores `eslint-disable` comments. `npm run lint:full` prints the raw report. After fixing findings, `node scripts/lint-baseline.mjs --update` lowers the baseline; it refuses to raise it.
+Frontend (Node 22.12 or newer, which Oxlint requires), from `frontend/` after `npm ci`:
+- `npm run lint` runs Oxlint with the rules in `.oxlintrc.json`. It fails on any finding beyond `lint-baseline.json` (keyed by file and rule), ignores `eslint-disable` comments and rejects `oxlint-disable` comments. `npm run lint:full` prints the raw report. After fixing findings, `node scripts/lint-baseline.mjs --update` lowers the baseline; it refuses to raise it.
 - `npm run typecheck` runs `tsc --noEmit`.
-- `npm run test` runs `tests/*.test.ts` with Node's built-in runner. It needs Node 22.6 or newer for `--experimental-strip-types`.
+- `npm run test` runs `tests/*.test.ts` with Node's built-in runner. It uses `--experimental-strip-types`.
 - `npm run build` needs the `NEXT_PUBLIC_*` variables from `.env.example` set (placeholder values are enough for a build), otherwise Firebase fails while prerendering `/Login`.
 
 ### The network guard

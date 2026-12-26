@@ -1,0 +1,14 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index be4ed42..939fb3a 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -320,9 +320,6 @@ def get_room_token(request, room_id):
+         
+         user = request.user
+         
+-        if not room.is_active:
+-            return Response({'error': 'This room is closed'}, status=status.HTTP_403_FORBIDDEN)
+-        
+         if user.is_authenticated:
+             participant = room.join(user)
+             role = participant.role

@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/services.py b/backend/livestream/services.py
+index 674d595..223ca1d 100644
+--- a/backend/livestream/services.py
++++ b/backend/livestream/services.py
+@@ -42,7 +42,7 @@ async def set_can_publish(room_id, identity, can_publish):
+             permission=ParticipantPermission(
+                 can_subscribe=True,
+                 can_publish=can_publish,
+-                can_publish_data=True
++                can_publish_data=can_publish
+             )
+         ))
+ 

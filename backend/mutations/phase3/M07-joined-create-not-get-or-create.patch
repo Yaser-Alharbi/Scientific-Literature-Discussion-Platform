@@ -1,17 +1,16 @@
-diff --git a/backend/livestream/webhook_events.py b/backend/livestream/webhook_events.py
-index 373b92a..09afdc6 100644
---- a/backend/livestream/webhook_events.py
-+++ b/backend/livestream/webhook_events.py
-@@ -45,10 +45,10 @@ def handle_participant_joined(event_data):
-                 user = User.objects.get(id=participant_identity)
-                 
-                 # Create participant if doesn't exist
--                Participant.objects.get_or_create(
-+                Participant.objects.create(
-                     room=room,
-                     user=user,
--                    defaults={'role': 'viewer'}  # Default role
-+                    role='viewer',
-                 )
+diff --git a/backend/livestream/models.py b/backend/livestream/models.py
+index 2e57209..de15f99 100644
+--- a/backend/livestream/models.py
++++ b/backend/livestream/models.py
+@@ -29,9 +29,9 @@ class Room(models.Model):
  
-             except User.DoesNotExist:
+     def join(self, user):
+         """The user's Participant row, created as host or viewer on their first visit."""
+-        participant, _ = self.participants.get_or_create(
++        participant = self.participants.create(
+             user=user,
+-            defaults={'role': 'host' if self.is_host(user) else 'viewer'}
++            role='host' if self.is_host(user) else 'viewer'
+         )
+         return participant
+ 

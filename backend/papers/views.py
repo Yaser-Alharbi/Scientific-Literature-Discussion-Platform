@@ -1,4 +1,6 @@
 # backend/papers/views.py
+import logging
+
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -9,6 +11,8 @@ import time
 import json
 from papers.models import PaperExtract
 from .services import enrich_results_with_doi, enrich_results_with_unpaywall
+
+logger = logging.getLogger(__name__)
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
@@ -61,7 +65,9 @@ def search_scholar(request):
         return Response(result_data)
     
     except Exception as e:
-        return Response({'error': str(e)}, status=500)
+        # the text of a failed request holds the full URL, including the API key, so only the type is logged
+        logger.error('Paper search failed: %s', type(e).__name__)
+        return Response({'error': 'Paper search failed. Please try again.'}, status=500)
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])

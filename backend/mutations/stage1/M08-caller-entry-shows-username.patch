@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 0ee698f..4f2b96b 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -126,7 +126,7 @@ def room_participants(request, room_id):
+             participants_data.append({
+                 'id': 'temp-' + str(user.id),
+                 'userId': user.id,
+-                'displayName': user.display_name,
++                'displayName': user.username,
+                 'role': current_user_role,
+                 'joinedAt': timezone.now().isoformat(),
+                 'lastActive': timezone.now().isoformat(),

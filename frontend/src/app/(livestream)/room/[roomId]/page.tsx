@@ -11,26 +11,18 @@ import {
   useChat,
   useParticipants,
   useRoomContext,
+  useLocalParticipantPermissions,
   LayoutContextProvider,
 } from '@livekit/components-react';
 import { Participant, Track, Room as LiveKitRoomType } from 'livekit-client';
 import '@livekit/components-styles';
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { participantRole } from '@/lib/participantRole';
 import { useAuthStore } from '@/store/authStore';
 import { useLivestreamStore } from '@/store/livestreamStore';
 import { usePaperStore } from '@/store/paperStore';
 import { useParams } from 'next/navigation';
 import { useRouter } from 'next/navigation';
-
-interface RoomParticipant {
-  id: string | number;
-  userId: string | number;
-  username: string;
-  role: string;
-  joinedAt: string;
-  lastActive: string;
-  isCurrentUser: boolean;
-}
 
 const RoleBadge = ({ role }: { role: string | null }) => {
   if (!role) return null;
@@ -74,12 +66,15 @@ const ReferencesIcon = () => (
 );
 
 function MyVideoConference() {
-  const participants = useParticipants();
   const room = useRoomContext();
-  const { currentUserRole } = useLivestreamStore();
+  const roomId = useParams()?.roomId as string;
+  const { currentUserRole, fetchParticipants } = useLivestreamStore();
+  const canPublish = useLocalParticipantPermissions()?.canPublish;
   
+  // LiveKit reports the permission change as soon as the host promotes or demotes this user
   useEffect(() => {
-  }, [room?.localParticipant, currentUserRole]);
+    if (canPublish !== undefined) fetchParticipants(roomId);
+  }, [canPublish, roomId, fetchParticipants]);
   
   const tracks = useTracks(
     [
@@ -99,51 +94,11 @@ function MyVideoConference() {
       return currentUserRole === 'host' || currentUserRole === 'guest';
     }
     
-    try {
-      const roomId = room.name;
-      
-      const { availableRooms, participants: storeParticipants } = useLivestreamStore.getState();
-      const roomData = availableRooms.find(r => r.room_id === roomId);
-      const hostId = roomData?.hostId;
-      
-      if (currentUserRole === 'host') {
-        if (hostId && participant.identity === hostId) {
-          return true;
-        }
-        
-        const metadata = participant.metadata ? JSON.parse(participant.metadata) : {};
-        if (metadata.role === 'host' || metadata.role === 'guest') {
-          return true;
-        }
-        
-        const dbParticipant = storeParticipants.find(p => {
-          return p.userId.toString() === participant.identity || 
-                 p.username === participant.name || 
-                 p.username === participant.identity;
-        });
-        
-        if (dbParticipant && (dbParticipant.role === 'guest' || dbParticipant.role === 'host')) {
-          return true;
-        }
-      }
-      
-      if (hostId && participant.identity === hostId) {
-        return true;
-      }
-      
-      const metadata = participant.metadata ? JSON.parse(participant.metadata) : {};
-      const participantRole = metadata.role;
-      
-      if (participantRole === 'host') {
-        return true;
-      }
-      
-      return false;
-      
-    } catch (e) {
-      console.error('Error in video filter:', e);
-      return false;
-    }
+    const { availableRooms } = useLivestreamStore.getState();
+    const hostId = availableRooms.find(r => r.room_id === room.name)?.hostId;
+    const role = participantRole(participant, hostId);
+    
+    return role === 'host' || (role === 'guest' && currentUserRole === 'host');
   });
   
   if (filteredTracks.length === 0) {
@@ -294,36 +249,10 @@ function ParticipantsList() {
     await useLivestreamStore.getState().fetchParticipants(roomId);
     
     const dbParticipants = useLivestreamStore.getState().participants;
-    const username = participant.name || participant.identity;
-    
-    let dbParticipant = null;
-    
-    dbParticipant = dbParticipants.find(p => p.username === username);
+    const dbParticipant = dbParticipants.find(p => p.userId.toString() === participant.identity);
     
     if (!dbParticipant) {
-      dbParticipant = dbParticipants.find(p => 
-        p.username.toLowerCase() === username.toLowerCase()
-      );
-    }
-    
-    if (!dbParticipant) {
-      dbParticipant = dbParticipants.find(p => p.userId.toString() === participant.identity);
-    }
-    
-    if (!dbParticipant) {
-      const substringMatches = dbParticipants.filter(p => 
-        p.username.includes(username) || username.includes(p.username)
-      );
-      
-      if (substringMatches.length === 1) {
-        dbParticipant = substringMatches[0];
-      } else if (substringMatches.length > 1) {
-        dbParticipant = substringMatches[0];
-      }
-    }
-    
-    if (!dbParticipant) {
-      console.error(`Could not find participant ${username} in database after trying all methods`);
+      console.error(`Could not find participant ${participant.identity} in database`);
       return;
     }
     
@@ -335,56 +264,8 @@ function ParticipantsList() {
       if (success) {
         await useLivestreamStore.getState().fetchParticipants(roomId);
         setLastRefresh(Date.now());
-        
-        try {
-          const livekitRoom = (window as any).__lk_room;
-          if (livekitRoom) {
-            const livekitParticipant = [...livekitRoom.participants.values()].find(
-              (p: any) => p.identity === participant.identity
-            );
-            
-            if (livekitParticipant) {
-              const metadata = JSON.stringify({ role: newRole });
-              await livekitParticipant.setMetadata(metadata);
-              
-              window.dispatchEvent(new CustomEvent('livekit:metadata_changed', { 
-                detail: { participant: livekitParticipant, prevMetadata: '{}' }
-              }));
-              
-              try {
-                const encoder = new TextEncoder();
-                const payload = encoder.encode(JSON.stringify({
-                  type: 'role_update',
-                  role: newRole,
-                  forceRefresh: true,
-                  timestamp: Date.now()
-                }));
-                
-                livekitRoom.localParticipant.publishData(payload, {
-                  destinationIdentities: [participant.identity],
-                  reliable: true
-                });
-                
-                const broadcastPayload = encoder.encode(JSON.stringify({
-                  type: 'refresh_participants',
-                  changedParticipantId: participant.identity,
-                  newRole: newRole,
-                  timestamp: Date.now()
-                }));
-                
-                livekitRoom.localParticipant.publishData(broadcastPayload, {
-                  reliable: true
-                });
-              } catch (e) {
-                console.error('Error sending role update message:', e);
-              }
-            }
-          }
-        } catch (e) {
-          console.error('Error updating LiveKit metadata:', e);
-        }
       } else {
-        console.error(`Failed to update ${dbParticipant.username} to ${newRole}`);
+        console.error(`Failed to update ${dbParticipant.displayName} to ${newRole}`);
       }
     } finally {
       setIsPromoting(prev => ({ ...prev, [participant.identity]: false }));
@@ -396,29 +277,7 @@ function ParticipantsList() {
       return userRole || 'viewer';
     }
     
-    if (hostId && participant.identity === hostId) {
-      return 'host';
-    }
-    
-    try {
-      if (participant.metadata) {
-        const metadata = JSON.parse(participant.metadata);
-        if (metadata.role) {
-          return metadata.role;
-        }
-      }
-    } catch (e) {
-      // If parsing fails, continue with default
-    }
-    
-    const dbParticipants = storeData.participants;
-    const username = participant.name || participant.identity;
-    const dbParticipant = dbParticipants.find(p => p.username === username);
-    if (dbParticipant) {
-      return dbParticipant.role;
-    }
-    
-    return 'viewer';
+    return participantRole(participant, hostId);
   };
 
   groupedParticipants.hosts = [];
@@ -603,21 +462,6 @@ function ReferencesTab() {
       const success = await shareExtractInRoom(roomId, extractToShare);
       
       if (success) {
-        // Then broadcast a notification to other participants via LiveKit data channel
-        const livekitRoom = (window as any).__lk_room;
-        if (livekitRoom?.localParticipant) {
-          const encoder = new TextEncoder();
-          const payload = encoder.encode(JSON.stringify({
-            type: 'extract_shared',
-            roomId: roomId,
-            timestamp: Date.now()
-          }));
-          
-          livekitRoom.localParticipant.publishData(payload, {
-            reliable: true
-          });
-        }
-        
         // Close modal and trigger refresh
         setShowModal(false);
         setSelectedExtract(null);
@@ -845,90 +689,6 @@ export default function Page() {
     fetchRooms
   } = useLivestreamStore();
 
-  const [roleUpdateTrigger, setRoleUpdateTrigger] = useState(0);
-  
-  useEffect(() => {
-    if (!token) return;
-    
-    const handleDataReceived = (payload: any, participant: any) => {
-      try {
-        const decoder = new TextDecoder();
-        const data = JSON.parse(decoder.decode(payload));
-        
-        if (data.type === 'refresh_participants') {
-          useLivestreamStore.getState().fetchParticipants(roomId);
-          return;
-        }
-        
-        if (data.type === 'role_update') {
-          if (data.role) {
-            useLivestreamStore.getState().setCurrentUserRole(data.role);
-            
-            useLivestreamStore.getState().fetchParticipants(roomId).then(() => {
-              setRoleUpdateTrigger(prev => prev + 1);
-              
-              const reconnectToRoom = async () => {
-                try {
-                  const authState = useAuthStore.getState();
-                  if (!authState.user) return;
-                  
-                  const currentToken = useLivestreamStore.getState().token;
-                  
-                  useLivestreamStore.getState().setConnectionStatus(true, false);
-                  useLivestreamStore.getState().setToken('');
-                  
-                  setTimeout(() => {
-                    useLivestreamStore.getState().setToken(currentToken);
-                    useLivestreamStore.getState().setConnectionStatus(false, true);
-                    
-                    if ((window as any).__lk_room) {
-                      (window as any).__lk_room._refreshPermissions = true;
-                    }
-                    
-                    setTimeout(() => {
-                      setRoleUpdateTrigger(prev => prev + 1);
-                    }, 1000);
-                  }, 300);
-                } catch (err) {
-                  console.error('Error refreshing room connection:', err);
-                }
-              };
-              
-              reconnectToRoom();
-            });
-          }
-        }
-        
-        // Extract notification handlers
-        if (data.type === 'extract_shared' || data.type === 'request_extract_refresh') {
-          // Refresh extracts from the backend
-          useLivestreamStore.getState().fetchSharedExtracts(roomId);
-        }
-      } catch (e) {
-        console.error('Error handling data message:', e);
-      }
-    };
-    
-    const registerDataListener = setInterval(() => {
-      const livekitRoom = (window as any).__lk_room;
-      if (!livekitRoom) return;
-      
-      if (!livekitRoom._hasDataListener) {
-        livekitRoom.on('dataReceived', handleDataReceived);
-        livekitRoom._hasDataListener = true;
-      }
-    }, 1000);
-    
-    return () => {
-      clearInterval(registerDataListener);
-      
-      const livekitRoom = (window as any).__lk_room;
-      if (livekitRoom && livekitRoom._hasDataListener) {
-        livekitRoom.off('dataReceived', handleDataReceived);
-      }
-    };
-  }, [token, roomId]);
-
   const joinRoomWithUserInfo = useCallback(() => {
     if (hasAttemptedFetch.current) {
       return;
@@ -939,53 +699,10 @@ export default function Page() {
         setError(null);
         hasAttemptedFetch.current = true;
         
-        if (isAuthenticated) {
-          await fetchParticipants(roomId);
-          const { participants } = useLivestreamStore.getState();
-          const currentUser = useAuthStore.getState().user;
-          
-          let existingParticipant = null;
-          if (currentUser?.email) {
-            existingParticipant = participants.find(p => {
-              return p.isCurrentUser || 
-                    p.username === currentUser.email ||
-                    p.username.toLowerCase() === currentUser.email.toLowerCase();
-            });
-          }
-          
-          if (existingParticipant) {
-            useLivestreamStore.getState().setCurrentUserRole(existingParticipant.role);
-          }
-        }
-        
         await fetchRooms();
         
-        const currentUser = useAuthStore.getState().user;
-        let username = 'guest-user';
-        
-        if (currentUser?.email) {
-          username = currentUser.email;
-        } else {
-        }
-        
-        const authUser = useAuthStore.getState().user;
-        const rooms = useLivestreamStore.getState().availableRooms;
-        
-        let userRole = useLivestreamStore.getState().currentUserRole || 'viewer';
-        
-        if (userRole === 'viewer' || !userRole) {
-          const room = rooms.find(r => r.room_id === roomId);
-          
-          if (room && authUser && room.hostId === authUser.email) {
-            userRole = 'host';
-          } else if (room && room.hostId) {
-            userRole = userRole || 'viewer';
-          } else {
-            userRole = userRole || 'viewer';
-          }
-        }
-        
-        const newToken = await joinRoom(roomId, username, userRole);
+        // the server decides the role and joinRoom saves it
+        const newToken = await joinRoom(roomId, 'guest-user');
         
         if (!newToken) {
           throw new Error('Failed to get token');
@@ -1008,7 +725,7 @@ export default function Page() {
         setError(errorMessage);
       }
     })();
-  }, [roomId, joinRoom, isAuthenticated, fetchParticipants]);
+  }, [roomId, joinRoom, fetchRooms]);
 
   const handleLeaveRoom = () => {
     if (currentUserRole === 'host') {
@@ -1024,15 +741,6 @@ export default function Page() {
     router.push('/rooms');
   };
   
-  const reloadLiveKitConnection = useCallback(() => {
-    if (!token || !currentUserRole) return;
-    
-    setRoleUpdateTrigger(prev => prev + 1);
-    
-    fetchParticipants(roomId);
-  }, [token, currentUserRole, roomId, fetchParticipants]);
-
-
   const handleDeviceError = (error: { source: Track.Source; error: Error }) => {
     console.error(`Device error with ${error.source}:`, error.error);
   };
@@ -1041,20 +749,6 @@ export default function Page() {
     if (!token || !currentUserRole) return;
     
     fetchParticipants(roomId);
-    
-    const livekitRoom = (window as any).__lk_room;
-    if (livekitRoom?.localParticipant) {
-      try {
-        const currentMetadata = JSON.parse(livekitRoom.localParticipant.metadata || '{}');
-        if (!currentMetadata.role || currentMetadata.role !== currentUserRole) {
-          const metadata = JSON.stringify({ role: currentUserRole });
-          livekitRoom.localParticipant.setMetadata(metadata)
-            .catch((err: any) => console.error('Error updating metadata:', err));
-        }
-      } catch (e) {
-        console.error('Error processing metadata:', e);
-      }
-    }
   }, [token, currentUserRole, roomId, fetchParticipants]);
 
   const toggleChat = () => {
@@ -1077,129 +771,12 @@ export default function Page() {
   }, [roomId, joinRoomWithUserInfo]);
   
   useEffect(() => {
-    if (!token || !currentUserRole) return;
-    
-    const metadataInterval = setInterval(() => {
-      const roomContext = document.querySelector('[data-lk-theme]');
-      if (!roomContext) return;
-      
-      const livekitRoom = (window as any).__lk_room;
-      
-      if (livekitRoom?.localParticipant) {
-        let needsMetadataUpdate = false;
-        
-        try {
-          const currentMetadata = JSON.parse(livekitRoom.localParticipant.metadata || '{}');
-          if (!currentMetadata.role || currentMetadata.role !== currentUserRole) {
-            needsMetadataUpdate = true;
-          }
-        } catch (e) {
-          needsMetadataUpdate = true;
-        }
-        
-        if (needsMetadataUpdate) {
-          const newMetadata = JSON.stringify({ role: currentUserRole });
-          
-          livekitRoom.localParticipant.setMetadata(newMetadata)
-            .catch((err: any) => console.error('Error updating metadata:', err));
-        }
-      }
-    }, 2000);
-    
-    return () => clearInterval(metadataInterval);
-  }, [token, currentUserRole]);
-  
-  useEffect(() => {
-    if (!token) return;
-    
-    const handleMetadataChanged = async () => {
-      if (roomId) {
-        await useLivestreamStore.getState().fetchParticipants(roomId);
-        
-        const { participants } = useLivestreamStore.getState();
-        const authState = useAuthStore.getState();
-        
-        if (authState.user?.email) {
-          const myParticipant = participants.find(p => {
-            return p.isCurrentUser || 
-                   p.username === authState.user?.email ||
-                   p.username.toLowerCase() === authState.user?.email.toLowerCase();
-          });
-          
-          if (myParticipant && myParticipant.role !== currentUserRole) {
-            useLivestreamStore.getState().setCurrentUserRole(myParticipant.role);
-          }
-        }
-      }
-    };
-    
-    window.addEventListener('livekit:metadata_changed', handleMetadataChanged);
-    
-    const metadataCheckInterval = setInterval(() => {
-      const livekitRoom = (window as any).__lk_room;
-      if (!livekitRoom) return;
-      
-      if (!livekitRoom._hasMetadataListener) {
-        livekitRoom.on('participantMetadataChanged', (participant: any, prevMetadata: string) => {
-          window.dispatchEvent(new CustomEvent('livekit:metadata_changed', { 
-            detail: { participant, prevMetadata }
-          }));
-        });
-        livekitRoom._hasMetadataListener = true;
-      }
-    }, 1000);
-    
-    return () => {
-      window.removeEventListener('livekit:metadata_changed', handleMetadataChanged);
-      clearInterval(metadataCheckInterval);
-    };
-  }, [token, roomId, currentUserRole]);
-
-  useEffect(() => {
     if (!user || !isAuthenticated) return;
     
-    const { participants, currentUserRole } = useLivestreamStore.getState();
-    
-    if (currentUserRole) return;
-    
-    let currentUser = participants.find((p: RoomParticipant) => p.username === user.email);
-    
-    if (!currentUser) {
-      currentUser = participants.find((p: RoomParticipant) => 
-        p.username.toLowerCase() === user.email.toLowerCase()
-      );
+    if (!useLivestreamStore.getState().currentUserRole) {
+      fetchParticipants(roomId);
     }
-    
-    if (!currentUser && roomId) {
-      useLivestreamStore.getState().fetchParticipants(roomId);
-    }
-    
-    if (currentUser) {
-      useLivestreamStore.getState().setCurrentUserRole(currentUser.role);
-    }
-    
-    const unsubscribe = useLivestreamStore.subscribe((state) => {
-      if (!user?.email) return;
-      
-      if (state.currentUserRole) return;
-      
-      let foundUser = state.participants.find((p: RoomParticipant) => p.username === user.email);
-      
-      if (!foundUser) {
-        foundUser = state.participants.find((p: RoomParticipant) => 
-          p.username.toLowerCase() === user.email.toLowerCase()
-        );
-      }
-      
-      if (foundUser) {
-        useLivestreamStore.getState().setCurrentUserRole(foundUser.role);
-      }
-    });
-    
-    return () => {
-      unsubscribe();
-    };
-  }, [user?.email, isAuthenticated, roomId]);
+  }, [user, isAuthenticated, roomId, fetchParticipants]);
 
   const RoleHeader = () => {
     const { availableRooms } = useLivestreamStore.getState();
@@ -1256,11 +833,8 @@ export default function Page() {
     );
   }
 
-  const liveKitKey = `livekit-${currentUserRole}-${roleUpdateTrigger || 0}`;
-  
   return (
     <LiveKitRoom 
-      key={liveKitKey}
       serverUrl={process.env.NEXT_PUBLIC_LIVEKIT_URL || ''} 
       token={token}
       connect={true}
@@ -1271,26 +845,6 @@ export default function Page() {
         dynacast: true
       }}
       onDisconnected={handleLeaveRoom}
-      onConnected={() => {
-        const livekitRoom = (document.querySelector('[data-lk-theme]') as any)?.__lkRoom;
-        if (livekitRoom) {
-          (window as any).__lk_room = livekitRoom;
-          
-          try {
-            if (livekitRoom.localParticipant) {
-              const metadata = JSON.stringify({ role: currentUserRole });
-              livekitRoom.localParticipant.setMetadata(metadata)
-                .catch((err: Error) => console.error('Error setting initial metadata:', err));
-              
-              setTimeout(() => {
-                fetchParticipants(roomId);
-              }, 1000);
-            }
-          } catch (e) {
-            console.error('Error setting initial metadata:', e);
-          }
-        }
-      }}
     >
       <LayoutContextProvider>
         <div data-lk-theme="default" className="flex flex-col h-screen w-full bg-black">

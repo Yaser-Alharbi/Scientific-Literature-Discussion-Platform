@@ -1,0 +1,13 @@
+diff --git a/backend/authentication/models.py b/backend/authentication/models.py
+index b55379e..6d8f53d 100644
+--- a/backend/authentication/models.py
++++ b/backend/authentication/models.py
+@@ -15,7 +15,7 @@ class User(AbstractUser):
+     @property
+     def display_name(self):
+         """The name other people may see. The username is an email address, so it is never used."""
+-        return self.get_full_name() or f'User {self.id}'
++        return self.get_full_name() or self.username
+ 
+     groups = models.ManyToManyField(
+         'auth.Group',

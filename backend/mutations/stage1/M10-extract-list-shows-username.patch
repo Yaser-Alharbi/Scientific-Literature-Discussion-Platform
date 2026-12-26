@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 0ee698f..30f12d5 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -581,7 +581,7 @@ def get_room_extracts(request, room_id):
+                 'publication_link': extract.link,  # Use link as fallback
+                 'extract': extract.extract,
+                 'page_number': extract.page_number,
+-                'shared_by': extract.shared_by.display_name,
++                'shared_by': extract.shared_by.username,
+                 'shared_at': extract.shared_at.isoformat()
+             })
+         

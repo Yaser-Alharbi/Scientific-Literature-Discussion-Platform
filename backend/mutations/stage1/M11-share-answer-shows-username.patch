@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 0ee698f..860a4c4 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -540,7 +540,7 @@ def share_extract_in_room(request, room_id):
+                 'publication_link': shared_extract.link,
+                 'extract': shared_extract.extract,
+                 'page_number': shared_extract.page_number,
+-                'shared_by': shared_extract.shared_by.display_name,
++                'shared_by': shared_extract.shared_by.username,
+                 'shared_at': shared_extract.shared_at.isoformat()
+             }
+         }, status=status.HTTP_201_CREATED)

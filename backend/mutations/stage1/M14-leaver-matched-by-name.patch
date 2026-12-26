@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/webhook_events.py b/backend/livestream/webhook_events.py
+index f25da8d..ac1ea6b 100644
+--- a/backend/livestream/webhook_events.py
++++ b/backend/livestream/webhook_events.py
+@@ -80,7 +80,7 @@ def handle_participant_left(event_data):
+                     # First try to find by identity (user id)
+                     if participant_identity:
+                         try:
+-                            user = User.objects.get(id=participant_identity)
++                            user = User.objects.filter(username=participant_info.get('name')).first() or User.objects.get(id=participant_identity)
+                             participant_found = Participant.objects.filter(room=room, user=user).exists()
+                             if participant_found:
+                                 Participant.objects.filter(room=room, user=user).delete()

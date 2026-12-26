@@ -6,7 +6,7 @@ Status: `[ ]` todo, `[~]` in progress, `[x]` done. Tick a stage in its final PR 
 
 | # | Stage | Branch | Status |
 |---|---|---|---|
-| 1 | Room security | `stage-1-room-security` | [ ] |
+| 1 | Room security | `stage-1-room-security` | [x] |
 | 2 | Core fixes | `stage-2-core` | [ ] |
 | 3 | Security checks and full verification | `stage-3-security` | [ ] |
 | 4 | Looks | `stage-4-looks` | [ ] |
@@ -63,7 +63,7 @@ Work in this order. Each area starts with a short analysis in `docs/core/<area>.
 - Review saving, listing, deleting, the extract modal and the extracts page.
 
 **Rooms**
-- Rewrite `handle_participant_left`: a host leaving deletes the LiveKit room twice, and anonymous viewers are never removed. Flip `test_known_bug_host_left_deletes_room_twice`, `test_known_bug_anonymous_participant_not_removed`, `test_known_bug_anonymous_join_raises` and `test_known_bug_anonymous_join_returns_400`.
+- Rewrite `handle_participant_left`: anonymous viewers are never removed. Flip `test_known_bug_anonymous_participant_not_removed`, `test_known_bug_anonymous_join_raises` and `test_known_bug_anonymous_join_returns_400`.
 - Reopening a room shows the extracts from its last session, because the room row is reused.
 - Reusing another room's name fails with a 500 after the LiveKit room is already created.
 - Split the 1,415-line room page into components. Do it here so stage 4 only changes the design.
@@ -134,3 +134,7 @@ Settled choices. Do not reopen them without the user.
 Findings outside the current stage go here, with the stage they belong to.
 - **Stage 3:** Python 3.13 cannot install `requirements.txt`, because `psycopg2-binary==2.9.9` has no build for it. Use 3.12 until dependencies are reviewed.
 - **Stage 3:** `requirements.txt` installs Selenium and debug-toolbar in production.
+- **Stage 2:** A host who reloads the page or opens the room in a second tab ends the room for everyone, because `handle_participant_left` treats any host disconnect as leaving. Stage 1 made this reachable: LiveKit webhooks were always rejected before, so the handler never ran. Fix it in the `handle_participant_left` rewrite.
+- **Stage 2:** A guest who reloads the page comes back as a viewer, because `handle_participant_left` deletes their row. The host has to invite them again.
+- **Stage 2:** Only the host sees a guest's camera and screen. Viewers and other guests only hear them, because the filter in `MyVideoConference` shows them the host alone.
+- **Stage 3:** A token issued before a room closed can still open that room in LiveKit until it expires, 6 hours after it was issued. Give room tokens a short lifetime.

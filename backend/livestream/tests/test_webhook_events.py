@@ -10,8 +10,9 @@ from livestream.webhook_events import (
 )
 
 
-def event(room='room-1', identity=None, name=None):
-    participant = {}
+def event(room='room-1', identity=None, name=None, can_publish=False):
+    # LiveKit leaves false values out of the JSON
+    participant = {'permission': {'canSubscribe': True, **({'canPublish': True} if can_publish else {})}}
     if identity is not None:
         participant['identity'] = identity
     if name is not None:
@@ -55,9 +56,42 @@ class ParticipantJoinedTests(LiveKitCase):
     def test_existing_participant_keeps_their_role(self):
         # catches: M07 (get_or_create replaced by create / role overwritten on rejoin)
         Participant.objects.create(room=self.room, user=self.carol, role='guest')
-        handle_participant_joined(event(identity=str(self.carol.id)))
+        handle_participant_joined(event(identity=str(self.carol.id), can_publish=True))
         self.assertEqual(Participant.objects.filter(room=self.room, user=self.carol).count(), 1)
         self.assertEqual(Participant.objects.get(room=self.room, user=self.carol).role, 'guest')
+
+    def test_host_without_a_row_is_saved_as_host(self):
+        # catches: the host of a reopened room saved as a viewer
+        self.host_row.delete()
+        handle_participant_joined(event(identity=str(self.host.id), can_publish=True))
+        self.assertEqual(Participant.objects.get(room=self.room, user=self.host).role, 'host')
+
+    def test_viewer_joining_with_an_old_guest_token_cannot_publish(self):
+        # catches: a demoted guest getting their camera back by reconnecting with the token from before
+        self.use_livekit()
+        handle_participant_joined(event(identity=str(self.alice.id), can_publish=True))
+        self.assertEqual(
+            [(r.room, r.identity, r.permission.can_publish) for r in self.livekit.update_requests],
+            [('room-1', str(self.alice.id), False)],
+        )
+
+    def test_guest_joining_with_an_old_viewer_token_can_publish(self):
+        # catches: a guest who reconnects shown as a guest while LiveKit refuses their camera
+        self.alice_row.role = 'guest'
+        self.alice_row.save()
+        self.use_livekit()
+        handle_participant_joined(event(identity=str(self.alice.id)))
+        self.assertEqual(
+            [(r.room, r.identity, r.permission.can_publish) for r in self.livekit.update_requests],
+            [('room-1', str(self.alice.id), True)],
+        )
+
+    def test_permissions_that_match_the_role_are_left_alone(self):
+        # catches: one LiveKit request for every join
+        self.use_livekit()
+        handle_participant_joined(event(identity=str(self.alice.id)))
+        handle_participant_joined(event(identity=str(self.host.id), can_publish=True))
+        self.assertEqual(self.livekit.update_requests, [])
 
     def test_unknown_user_adds_no_row(self):
         # catches: a row created for an identity that is not a user
@@ -109,14 +143,13 @@ class ParticipantLeftTests(LiveKitCase):
         self.assertEqual(self.usernames_in(self.room), [])
         self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1'])
 
-    def test_host_without_a_row_is_found_by_name(self):
-        # catches: M13 (name fallback removed)
-        self.host_row.delete()
-        self.use_livekit(remaining=0)
-        handle_participant_left(event(identity=str(self.host.id), name='host'))
-        self.assertFalse(self.room_is_active())
-        self.assertEqual(self.usernames_in(self.room), [])
-        self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1'])
+    def test_leaver_named_like_the_host_does_not_end_the_room(self):
+        # catches: people matched by name. Users choose their own name, so it proves nothing.
+        self.use_livekit(remaining=2)
+        handle_participant_left(event(identity=str(self.alice.id), name='host'))
+        self.assertTrue(self.room_is_active())
+        self.assertEqual(self.usernames_in(self.room), ['bob', 'host'])
+        self.assertEqual(self.livekit.delete_requests, [])
 
     def test_host_without_a_row_and_without_a_name_does_not_end_the_room(self):
         # catches: the identity branch ending the room even though no row was found
@@ -168,12 +201,12 @@ class ParticipantLeftTests(LiveKitCase):
         self.assertEqual(self.livekit.delete_requests, [])
         self.assertEqual(self.usernames_in(self.room), ['alice', 'bob', 'host'])
 
-    def test_unknown_identity_falls_back_to_username(self):
-        # catches: M13 (name fallback removed)
-        self.use_livekit(remaining=2)
+    def test_unknown_identity_removes_nobody(self):
+        # catches: the leaver looked up by name when the identity is unknown
+        self.use_livekit(remaining=3)
         with self.assertLogs('livestream.webhook_events', level='WARNING'):
             handle_participant_left(event(identity='999999', name='bob'))
-        self.assertEqual(self.usernames_in(self.room), ['alice', 'host'])
+        self.assertEqual(self.usernames_in(self.room), ['alice', 'bob', 'host'])
         self.assertTrue(self.room_is_active())
         self.assertEqual(self.livekit.delete_requests, [])
 
@@ -190,14 +223,10 @@ class ParticipantLeftTests(LiveKitCase):
             handle_participant_left(event(identity='anonymous-1234', name='anonymous-1234'))
         self.assertEqual(self.usernames_in(self.room), ['alice', 'anonymous-1234', 'bob', 'host'])
 
-    def test_known_bug_host_left_deletes_room_twice(self):
-        """Pins today's behavior; phase 7 (rooms) should end the room once.
-
-        With the real token shape (identity is the user id, name is the username) and a host
-        row present, both the identity branch and the name branch run the host path.
-        """
+    def test_host_leaving_deletes_the_livekit_room_once(self):
+        # catches: the host path running again for a match by name
         self.use_livekit(remaining=0)
         handle_participant_left(event(identity=str(self.host.id), name='host'))
         self.assertFalse(self.room_is_active())
         self.assertEqual(self.usernames_in(self.room), [])
-        self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1', 'room-1'])
+        self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1'])
