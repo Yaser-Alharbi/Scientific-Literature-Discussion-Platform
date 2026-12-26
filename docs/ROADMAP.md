@@ -28,11 +28,11 @@ Removed cruft, dead code and debug output; credentials verified. See `docs/audit
 Split `livestream/views.py` (LiveKit helpers to `services.py`, webhook handlers to `webhook_events.py`) and `papers/views.py` (enrichment to `services.py`); renamed `PageLoadDelay.tsx`. No logic changes.
 
 ## 3. Tooling
-Make the "Definition of done" in `CLAUDE.md` real, so every later phase can run the same checks. No feature or behavior changes. Follow `docs/testing.md`.
+Make the "Definition of done" in `AGENTS.md` real, so every later phase can run the same checks. No feature or behavior changes. Follow `docs/testing.md`.
 - Frontend: add a `typecheck` script (`tsc --noEmit`). Get `npm run lint` to a known state: either fix the existing problems (mostly `no-explicit-any`) or record a baseline so new problems fail. Ask the user which. Add a frontend test runner only if the core phases need frontend logic tests (new package, needs approval).
 - Backend: a test setup that runs without a browser, using Django's built-in runner (no new packages) with SerpAPI, LiveKit, Firebase and network calls faked at the boundary. The existing Selenium suite stays, clearly marked as optional and skipped by default. Make `pip install -r backend/requirements.txt` work cleanly (re-encode the UTF-16 file to UTF-8, document the supported Python version; any version bump needs approval).
 - Seed the suite with characterization tests that pin today's behavior of the code the core phases will touch (starting with the webhook handlers and paper enrichment, which have no tests).
-- Document the exact check commands in `CLAUDE.md`'s Definition of done (propose the edit; the user applies it).
+- Document the exact check commands in `AGENTS.md`'s Definition of done (propose the edit; the user applies it).
 Done when: lint, typecheck, build and `manage.py test` all run from a clean checkout and pass (or match the recorded baseline), and each seeded test has passed the mutation check in `docs/testing.md`.
 
 ## Core rebuild (phases 4-7): shared method
@@ -42,7 +42,7 @@ Each core phase is one feature area, done in this order, because later ones buil
 3. **Fix before redesign.** When redesigning, start from the existing implementation (keep what works, keep the data model unless there is a reason, keep the user-facing behavior unless approved).
 4. **No new features.** Enhancing means better reliability, error handling, validation, performance and code quality, not new capabilities, unless the user asks.
 5. **Tests for what you change** (backend tests with mocked third parties; frontend type and build checks). Credential-dependent checks (Firebase, LiveKit, SerpAPI) are listed for the user to run.
-6. Follow `CLAUDE.md` and `docs/testing.md`: tests are written first and watched failing (or, for refactors, characterization tests that pin current behavior are written first and mutation-checked); keep refactors and behavior changes in separate commits; no new dependencies without approval.
+6. Follow `AGENTS.md` and `docs/testing.md`: tests are written first and watched failing (or, for refactors, characterization tests that pin current behavior are written first and mutation-checked); keep refactors and behavior changes in separate commits; no new dependencies without approval.
 7. Each phase ends with a short "Done when" check, the user's manual click-through of that feature, and an updated parking lot.
 
 ## 4. Core: foundations
@@ -117,5 +117,5 @@ Out-of-scope findings go here with the phase they belong to.
 - **Phase 7 (first):** Restore strict 401 for bad/expired tokens on public livestream views once all frontend calls use the shared API client with a fresh token; flip the lenient test back (`test_invalid_token_on_a_public_view_is_treated_as_anonymous` and `test_unregistered_uid_on_a_public_view_is_treated_as_anonymous` in `backend/authentication/test_firebase_auth.py`) and remove the `AllowAny` leniency in `FirebaseAuthentication._allows_anonymous`.
 - **Phase 5/6/7:** convert the remaining raw `fetch` calls to the typed client in `frontend/src/lib/api.ts` (`paperStore`, `livestreamStore`, `extracts/page.tsx`, `app/api/token/route.ts`; the room page's LiveKit URL to `lib/appConfig.ts`). Once none read `useAuthStore().token`, remove the persisted `token` and `refreshToken` from `authStore` (the persisted copy goes stale after an hour).
 - **Phase 8 (UI):** `authStore.syncAuthState` sets `isAuthenticated: true` before the profile has loaded, so a signed-in UI can show for a user the backend would reject. Left alone in phase 4 because `PageLoadDelay` redirects on `isAuthenticated` and it needs a click-through to change safely.
-- **Phase 10 / `CLAUDE.md`:** `npm run test` (Node's built-in runner) now exists; add it to the Definition of done (the user applies the edit).
+- **Phase 10 / `AGENTS.md`:** `npm run test` (Node's built-in runner) now exists; add it to the Definition of done (the user applies the edit).
 - **Phase 12:** `settings.py` still defines `AUTH_PASSWORD_VALIDATORS` twice (the second, disabled "for testing", wins), `STATIC_URL` twice, and `DEBUG=True`; the `next.config.js` `/api` rewrite is no longer used by the auth code.

@@ -10,7 +10,7 @@ A web app for finding papers, saving extracts and discussing them in live video 
 - **Phases 5-12 are not started:** paper search, extracts, rooms, UI, demo user, maintenance, README, deploy.
 
 ## The plan is being redone
-Treat phases 5-12 in `docs/ROADMAP.md` as input, not as the plan. Its phase descriptions and "Parking lot" are still a useful list of known problems. The phase workflow in `CLAUDE.md` belongs to the old plan: keep, change or drop it.
+Treat phases 5-12 in `docs/ROADMAP.md` as input, not as the plan. Its phase descriptions and "Parking lot" are still a useful list of known problems. The phase workflow in `AGENTS.md` belongs to the old plan: keep, change or drop it.
 
 Do not deploy until the security problems below are fixed.
 

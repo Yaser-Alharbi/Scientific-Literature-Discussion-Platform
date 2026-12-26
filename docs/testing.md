@@ -1,6 +1,6 @@
 # Testing rules
 
-For anyone writing or changing tests, including every agent. Adapted from the test-driven-development skill in obra/superpowers. `CLAUDE.md` wins if the two differ.
+For anyone writing or changing tests, including every agent. Adapted from the test-driven-development skill in obra/superpowers. `AGENTS.md` wins if the two differ.
 
 ## Why these rules exist
 Tests must catch real breaks. An agent that can read the tests and write code that merely satisfies them has proven nothing, so tests have to be written first, derived independently of the code, and checked for whether they can actually fail.
