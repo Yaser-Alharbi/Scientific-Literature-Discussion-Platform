@@ -12,39 +12,31 @@ import {
   EmailAuthProvider,
   reauthenticateWithCredential
 } from 'firebase/auth';
+import { FirebaseError } from 'firebase/app';
 import { auth } from '@/lib/firebase';
+import { api } from '@/lib/api';
+import type { ProfileUpdate, User } from '@/types/user';
 
-async function getAuthToken(forceRefresh = false): Promise<string | null> {
+// Firebase errors carry a code such as 'auth/invalid-credential'; everything else is shown by its message.
+function errorCode(error: unknown): string | undefined {
+  return error instanceof FirebaseError ? error.code : undefined;
+}
+
+function messageOf(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback;
+}
+
+async function discardNewAccount(user: UserCredential['user']) {
   try {
-    const currentUser = auth.currentUser;
-    if (!currentUser) return null;
-    
-    return await currentUser.getIdToken(forceRefresh);
-  } catch (error: any) {
-    // Handle token timing errors with retry
-    if (error.message?.includes('Token used too early')) {
-      // Wait 1.5 seconds to allow clocks to synchronize
-      await new Promise(resolve => setTimeout(resolve, 1500));
-      const user = auth.currentUser;
-      if (!user) return null;
-      return user.getIdToken(true);
-    }
-    
-    throw error;
+    await user.delete();
+  } catch (error) {
+    console.error('Could not delete the new Firebase account:', error);
   }
 }
 
-// defines the structure of user data based on the backend authentication/models.py file
-interface User {
-  email: string;
-  institution?: string;
-  bio?: string;
-  research_interests?: string[];
-  provider?: string;
-  auth_methods?: string;
-  first_name?: string;
-  last_name?: string;
-  password_set?: boolean;
+async function getAuthToken(forceRefresh = false): Promise<string | null> {
+  const currentUser = auth.currentUser;
+  return currentUser ? currentUser.getIdToken(forceRefresh) : null;
 }
 
 //structure of the authentication state so we can use it in the store
@@ -60,11 +52,11 @@ interface AuthState {
 interface AuthActions {
   login: (email: string, password: string) => Promise<void>;
   googleLogin: () => Promise<void>;
-  registerGoogleUser: (userData?: Partial<User>) => Promise<void>;
-  register: (email: string, password: string, userData?: Partial<User>) => Promise<void>;
+  registerGoogleUser: () => Promise<void>;
+  register: (email: string, password: string, names?: { first_name?: string; last_name?: string }) => Promise<void>;
   logout: () => void;
   fetchProfile: () => Promise<void>;
-  updateProfile: (userData: Partial<User>) => Promise<void>;
+  updateProfile: (changes: ProfileUpdate) => Promise<void>;
   setPassword: (password: string, currentPassword?: string) => Promise<void>;
   clearError: () => void;
   refreshToken: () => Promise<void>;
@@ -75,16 +67,7 @@ interface AuthActions {
 // Combined interface for state and actions
 interface AuthStore extends AuthState, AuthActions {}
 
-// API endpoint URLs
-const API_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-const AUTH_ENDPOINTS = {
-  VERIFY_TOKEN: `${API_URL}/api/verify-token`,
-  USER_PROFILE: `${API_URL}/api/user-profile`,
-  REGISTER: `${API_URL}/api/register`,
-  SET_PASSWORD: `${API_URL}/api/set-password`,
-  UPDATE_PROFILE: `${API_URL}/api/update-profile`,
-  RESEARCH_INTERESTS: `${API_URL}/api/research-interests`,
-};
+let unsubscribeAuthListener: (() => void) | undefined;
 
 export const useAuthStore = create<AuthStore>()(
   persist(
@@ -129,21 +112,16 @@ export const useAuthStore = create<AuthStore>()(
             
             throw new Error(state.error || 'Failed to authenticate with backend');
           }
-        } catch (error: any) {
+        } catch (error) {
           // Check for specific Firebase auth errors and provide user-friendly messages
-          let errorMessage = 'Failed to login';
-          
-          if (error.code === 'auth/invalid-credential' || 
-              error.code === 'auth/wrong-password' || 
-              error.code === 'auth/user-not-found') {
-            errorMessage = 'Incorrect account information';
-          } else if (error.message) {
-            errorMessage = error.message;
-          }
+          const code = errorCode(error);
+          const message = code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found'
+            ? 'Incorrect account information'
+            : messageOf(error, 'Failed to login');
           
           set({ 
             isLoading: false, 
-            error: errorMessage,
+            error: message,
             isAuthenticated: false,
             token: null,
             user: null
@@ -189,22 +167,16 @@ export const useAuthStore = create<AuthStore>()(
             
             throw new Error(state.error || 'Failed to authenticate with backend');
           }
-        } catch (error: any) {
+        } catch (error) {
           // Check for specific Firebase auth errors and provide user-friendly messages
-          let errorMessage = 'Failed to login with Google';
-          
-          if (error.code === 'auth/invalid-credential' || 
-              error.code === 'auth/wrong-password' || 
-              error.code === 'auth/user-not-found' ||
-              error.code === 'auth/popup-closed-by-user') {
-            errorMessage = 'Incorrect account information';
-          } else if (error.message) {
-            errorMessage = error.message;
-          }
+          const code = errorCode(error);
+          const message = code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found' || code === 'auth/popup-closed-by-user'
+            ? 'Incorrect account information'
+            : messageOf(error, 'Failed to login with Google');
           
           set({ 
             isLoading: false, 
-            error: errorMessage,
+            error: message,
             isAuthenticated: false,
             token: null,
             user: null
@@ -216,7 +188,7 @@ export const useAuthStore = create<AuthStore>()(
       },
 
       // Register Google user action - registers a Google-authenticated user in the backend
-      registerGoogleUser: async (userData?: Partial<User>) => {
+      registerGoogleUser: async () => {
         try {
           set({ isLoading: true, error: null });
           
@@ -233,27 +205,8 @@ export const useAuthStore = create<AuthStore>()(
           set({ token, isLoading: false });
           
           
-          const response = await fetch(AUTH_ENDPOINTS.REGISTER, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify({
-              ...userData,
-              auth_methods: 'google',
-              is_google_user: true
-            })
-          });
-          
-          if (!response.ok) {
-            const data = await response.json();
-            // if registration fails clean up firebase auth
-            await signOut(auth);
-            set({ token: null });
-            throw new Error(data.error || 'Failed to register Google user');
-          }
-          
+          // a failure here is cleaned up by the catch below (Firebase sign-out, cleared state)
+          await api.register({ auth_methods: 'google' });
 
           const freshToken = await userCredential.user.getIdToken(true);
           set({ token: freshToken });
@@ -265,13 +218,13 @@ export const useAuthStore = create<AuthStore>()(
             if (!state.isAuthenticated || !state.user) {
               throw new Error('Failed to complete Google registration');
             }
-          } catch (profileError: any) {
+          } catch (profileError) {
             console.warn("User registered but couldn't fetch profile:", profileError);
             set({ isAuthenticated: true });
           }
             
           set({ isLoading: false });
-        } catch (error: any) {
+        } catch (error) {
 
           try {
             await signOut(auth);
@@ -281,7 +234,7 @@ export const useAuthStore = create<AuthStore>()(
           
           set({ 
             isLoading: false, 
-            error: error.message || 'Failed to register Google user',
+            error: messageOf(error, 'Failed to register Google user'),
             token: null,
             user: null,
             isAuthenticated: false
@@ -291,7 +244,7 @@ export const useAuthStore = create<AuthStore>()(
       },
 
       // Register action - creates a new user in Firebase and the backend
-      register: async (email: string, password: string, userData?: Partial<User>) => {
+      register: async (email: string, password: string, names?: { first_name?: string; last_name?: string }) => {
         try {
           set({ isLoading: true, error: null });
           
@@ -304,22 +257,13 @@ export const useAuthStore = create<AuthStore>()(
           }
           
           // register user in backend
-          const response = await fetch(AUTH_ENDPOINTS.REGISTER, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify({
-              ...userData,
-              email,
-              password
-            })
-          });
-          
-          if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.error || 'Failed to register user');
+          try {
+            await api.register({ auth_methods: 'email', password, ...names });
+          } catch (registerError) {
+            // Without a backend user the new Firebase account is a dead end: login says "not registered" and
+            // signup says "email already in use". Remove it so the person can simply try again.
+            await discardNewAccount(userCredential.user);
+            throw registerError;
           }
           
           set({ token, isLoading: false });
@@ -335,7 +279,7 @@ export const useAuthStore = create<AuthStore>()(
             throw new Error('Failed to complete registration');
           }
           
-        } catch (error: any) {
+        } catch (error) {
           try {
             signOut(auth);
           } catch (e) {
@@ -344,7 +288,7 @@ export const useAuthStore = create<AuthStore>()(
 
           set({ 
             isLoading: false, 
-            error: error.message || 'Failed to register',
+            error: messageOf(error, 'Failed to register'),
             isAuthenticated: false,
             token: null,
             user: null
@@ -365,154 +309,54 @@ export const useAuthStore = create<AuthStore>()(
             token: null, 
             isAuthenticated: false 
           });
-        } catch (error: any) {
-          set({ error: error.message || 'Failed to logout' });
+        } catch (error) {
+          set({ error: messageOf(error, 'Failed to logout') });
         }
       },
 
       // fetchProfile action - fetches the user profile from the backend
       fetchProfile: async () => {
-        let retries = 2;  // number of retries for fetching the profile, sometimes the token is not refreshed fast enough based on testing 2 is enough might make it 3 or 4 to be safe
-        
-        while (retries >= 0) {
-          try {
-            const { token } = get();
-            let currentToken = token;
-            
-            if (!currentToken || get().error?.includes('Token used too early')) {
-              currentToken = await getAuthToken(true); // force refresh token
-            }
-            
-            if (!currentToken) {
-              console.error('No authentication token available');
-              set({ 
-                error: 'No authentication token available',
-                isAuthenticated: false, 
-                token: null 
-              });
-              return;
-            }
-            
-            set({ isLoading: true, error: null });
-            
-            const response = await fetch(AUTH_ENDPOINTS.USER_PROFILE, {
-              headers: {
-                'Authorization': `Bearer ${currentToken}`
-              }
-            });
-            
-            if (!response.ok) {
-              const data = await response.json();
-              
-              // 401 or 403 = user isn't authenticated in the backend
-              if ((response.status === 401 || response.status === 403) && retries > 0) {
-                // wait before retrying
-                await new Promise(resolve => setTimeout(resolve, 1000));
-                retries--;
-                continue; // retry
-              }
-              
-              if (response.status === 401 || response.status === 403) {
-                set({ 
-                  isAuthenticated: false, 
-                  isLoading: false,
-                  user: null,
-                  token: null, 
-                  error: 'You are authenticated with Firebase but not registered in our system. Please contact support.'
-                });
-                
-                // sign out from Firebas
-                try {
-                  signOut(auth);
-                } catch(e) {
-                  console.error("Error signing out of Firebase:", e);
-                }
-                
-                return;
-              }
-              
-              throw new Error(data.error || 'Failed to fetch user profile');
-            }
-            
-            const userData = await response.json();
-            
-            const providerData = auth.currentUser?.providerData || [];
-            const provider = providerData.find(p => p.providerId === 'google.com') 
-              ? 'google.com'
-              : 'password';
-            
-            set({
-              user: userData,
-              isLoading: false,
-              token: currentToken,
-              isAuthenticated: true 
-            });
-            
-            break;
-            
-          } catch (error: any) {
+        // after a page load Firebase restores the session asynchronously
+        await auth.authStateReady();
+        const firebaseUser = auth.currentUser;
+        if (!firebaseUser) {
+          set({ error: 'No authentication token available', isAuthenticated: false, token: null });
+          return;
+        }
 
-            if (error.message?.includes('Token used too early') && retries > 0) {
-              await new Promise(resolve => setTimeout(resolve, 1000));
-              retries--;
-              continue;
-            }
-            
-            set({ 
-              isLoading: false, 
-              error: error.message || 'Failed to fetch profile',
-              isAuthenticated: false,
-              user: null,
-              token: null 
-            });
-            
-            try {
-              signOut(auth);
-            } catch(e) {
-              console.error("Error signing out of Firebase:", e);
-            }
-            
-            return;
+        set({ isLoading: true, error: null });
+        try {
+          const user = await api.getProfile();
+          set({ user, token: await firebaseUser.getIdToken(), isLoading: false, isAuthenticated: true });
+        } catch (error) {
+          set({
+            isLoading: false,
+            error: messageOf(error, 'Failed to fetch profile'),
+            isAuthenticated: false,
+            user: null,
+            token: null
+          });
+
+          try {
+            await signOut(auth);
+          } catch (e) {
+            console.error("Error signing out of Firebase:", e);
           }
         }
       },
 
       // update profile action - updates the user profile in the backend
-      updateProfile: async (userData: Partial<User>) => {
-        const { token } = get();
-        
-        if (!token) {
-          set({ error: 'No authentication token available' });
-          return;
-        }
-        
+      updateProfile: async (changes: ProfileUpdate) => {
         try {
           set({ isLoading: true, error: null });
-          
-          
-          
-          const response = await fetch(AUTH_ENDPOINTS.UPDATE_PROFILE, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify(userData)
-          });
-          
-          if (!response.ok) {
-            const errorData = await response.json();
-            console.error('Update profile response error:', errorData);
-            throw new Error(errorData.error || 'Failed to update profile');
-          }
-          
-          // re-fetch to get the updated profile data
-          await get().fetchProfile();
-        } catch (error: any) {
+          // the backend answers with the updated profile
+          const user = await api.updateProfile(changes);
+          set({ user, isLoading: false });
+        } catch (error) {
           console.error('Error in updateProfile action:', error);
           set({ 
             isLoading: false, 
-            error: error.message || 'Failed to update profile'
+            error: messageOf(error, 'Failed to update profile')
           });
           throw error; // re-throw to so component can catch it
         }
@@ -549,7 +393,7 @@ export const useAuthStore = create<AuthStore>()(
                 currentPassword
               );
               await reauthenticateWithCredential(currentUser, credential);
-            } catch (error: any) {
+            } catch (error) {
               console.error('Reauthentication error:', error);
               throw new Error('Current password is incorrect');
             }
@@ -558,7 +402,7 @@ export const useAuthStore = create<AuthStore>()(
             const provider = new GoogleAuthProvider();
             try {
               await signInWithPopup(auth, provider);
-            } catch (error: any) {
+            } catch (error) {
               console.error('Google reauthentication error:', error);
               throw new Error('Please reauthenticate with Google to change your password');
             }
@@ -567,8 +411,8 @@ export const useAuthStore = create<AuthStore>()(
           // update firebase password
           try {
             await updatePassword(currentUser, newPassword);
-          } catch (error: any) {
-            if (error.code === 'auth/requires-recent-login') {
+          } catch (error) {
+            if (errorCode(error) === 'auth/requires-recent-login') {
               throw new Error('For security reasons, please log out and log back in, then try changing your password again');
             }
             throw error;
@@ -578,28 +422,13 @@ export const useAuthStore = create<AuthStore>()(
           const freshToken = await currentUser.getIdToken(true);
           
           // update password in backend
-          const response = await fetch(AUTH_ENDPOINTS.SET_PASSWORD, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${freshToken}`
-            },
-            body: JSON.stringify({ 
-              password: newPassword,
-              is_google_user: isGoogleUser 
-            })
-          });
-          
-          if (!response.ok) {
-            const data = await response.json();
-            throw new Error(data.error || 'Failed to update password');
-          }
+          await api.setPassword(newPassword);
           
           set({ token: freshToken, isLoading: false });
-        } catch (error: any) {
+        } catch (error) {
           set({ 
             isLoading: false, 
-            error: error.message || 'Failed to set password'
+            error: messageOf(error, 'Failed to set password')
           });
           throw error;
         }
@@ -620,10 +449,10 @@ export const useAuthStore = create<AuthStore>()(
         
         // fetch profile after token refresh
         await get().fetchProfile();
-      } catch (error: any) {
+      } catch (error) {
         set({ 
           isLoading: false, 
-          error: error.message || 'Failed to refresh token'
+          error: messageOf(error, 'Failed to refresh token')
         });
       }
       },
@@ -653,30 +482,19 @@ export const useAuthStore = create<AuthStore>()(
                 get().fetchProfile();
               }
             }
-          } catch (error: any) {
+          } catch (error) {
             console.error('Auth sync error:', error);
           }
         });
-        // without this, the auth state listener will not be removed when the component unmounts
-        // store the unsubscribe function in window to prevent memory leaks
-        // @ts-ignore
-        if (typeof window !== 'undefined') {
-          // cleanup previous listener if exists
-          // @ts-ignore
-          if (window._authUnsubscribe) window._authUnsubscribe();
-          // @ts-ignore
-          window._authUnsubscribe = unsubscribe;
-        }
+        // replace the previous listener so repeated calls do not stack subscriptions
+        unsubscribeAuthListener?.();
+        unsubscribeAuthListener = unsubscribe;
       },
 
       // fetch research interests action - fetches the research interests from the backend
       fetchResearchInterests: async () => {
         try {
-          const response = await fetch('/api/research-interests');
-          if (response.ok) {
-            return await response.json();
-          }
-          return [];
+          return await api.getResearchInterests();
         } catch (error) {
           console.error('Error fetching research interests:', error);
           return [];
@@ -701,12 +519,4 @@ if (typeof window !== 'undefined') {
   setTimeout(() => {
     useAuthStore.getState().syncAuthState();
   }, 100);
-  
-
-  setInterval(() => {
-    const { error, refreshToken } = useAuthStore.getState();
-    if (error && error.includes('Token used too early')) {
-      refreshToken();
-    }
-  }, 2000);
 }

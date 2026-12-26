@@ -1,0 +1,13 @@
+diff --git a/backend/authentication/authentication.py b/backend/authentication/authentication.py
+index 19562fc..755723d 100644
+--- a/backend/authentication/authentication.py
++++ b/backend/authentication/authentication.py
+@@ -63,7 +63,7 @@ class FirebaseAuthentication(authentication.BaseAuthentication):
+         return any(isinstance(permission, AllowAny) for permission in view.get_permissions())
+ 
+     def authenticate_header(self, request):
+-        return 'Bearer'
++        return None
+ 
+ 
+ class FirebaseTokenAuthentication(authentication.BaseAuthentication):

@@ -1,280 +1,119 @@
 # backend/authentication/views.py
 
-import time
-from django.shortcuts import render
-from rest_framework.decorators import api_view, permission_classes
+from django.db import transaction
+from rest_framework.decorators import api_view, authentication_classes, permission_classes
+from rest_framework.exceptions import NotAuthenticated, ValidationError
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny
-from firebase_admin import auth
 from .models import User, ResearchInterest
-import logging
-logger = logging.getLogger(__name__)
-# Create your views here.
-
-@api_view(['GET'])
-def verify_token(request):
-    try:
-        auth_header = request.headers.get('Authorization', '')
-        if not auth_header:
-            return Response({"error": "No token provided"}, status=401)
-        
-        token = auth_header.split('Bearer ')[1]
-        
-        # Verify token
-        decoded_token = auth.verify_id_token(token)
-        
-        # Check for clock skew issues
-        current_time = time.time()
-        iat = decoded_token.get('iat', 0)
-        CLOCK_SKEW_TOLERANCE = 300  # 5 minutes
-        
-        if iat > current_time + CLOCK_SKEW_TOLERANCE:
-            logger.warning(f"Clock skew detected: Token issued at {iat}, current time {current_time}")
-            return Response({
-                "uid": decoded_token["uid"],
-                "warning": "Clock skew detected"
-            })
-        
-        return Response({"uid": decoded_token["uid"]})
-    except Exception as e:
-        logger.exception("Token verification error")
-        return Response({"error": str(e)}, status=401)
-
-# first name and last name
+from .authentication import FirebaseTokenAuthentication
+from .serializers import ProfileUpdateSerializer, RegisterSerializer, UserProfileSerializer
 
 @api_view(['POST'])
-@permission_classes([AllowAny]) # allow any user to register, if I dont put this here there would be a chicken and egg problem. User needs to register before they can login.
+@authentication_classes([FirebaseTokenAuthentication])  # the caller has no Django user yet
+@permission_classes([AllowAny])  # permission comes from the Firebase token checked below, not from a Django user
 def register(request):
-    try:
-        token = request.headers['Authorization'].split('Bearer ')[1]
-        decoded_token = auth.verify_id_token(token)
-        
-        data = request.data
-        auth_method = data.get('auth_methods', 'email').lower()
-        
-        # Extract email
-        email = decoded_token.get('email')
-        
-        # Get names from token for Google users
-        first_name = ''
-        last_name = ''
-        
-        if auth_method == 'google':
-            first_name = decoded_token.get('name', '').split(' ')[0] if decoded_token.get('name') else ''
-            last_name_parts = decoded_token.get('name', '').split(' ')[1:] if decoded_token.get('name') else []
-            last_name = ' '.join(last_name_parts)
-        else:
-            # For email users, use data from request
-            first_name = data.get('first_name', '')
-            last_name = data.get('last_name', '')
-        
-        try:
-            user = User.objects.get(firebase_uid=decoded_token['uid'])
-            if data.get('password'):
-                user.set_password(data['password'])
-                user.save()
-                return Response({"message": "Password updated"})
-        except User.DoesNotExist:
-            # Create new user
-            user = User.objects.create(
-                firebase_uid=decoded_token['uid'],
-                email=email,
-                username=email,
-                first_name=first_name,
-                last_name=last_name,
-                institution=data.get('institution', ''),
-                bio=data.get('bio', ''),
-                auth_methods=auth_method.upper(),
-                password_set=True if data.get('password') else False
-            )
+    claims = request.auth
+    if claims is None:
+        raise NotAuthenticated()
+    email = claims.get('email')
+    if not email:
+        raise ValidationError({'email': 'The Firebase token has no email address.'})
 
-            if data.get('password') and auth_method != 'google':
-                user.set_password(data['password'])
-                user.save()
+    serializer = RegisterSerializer(data=request.data)
+    serializer.is_valid(raise_exception=True)
+    data = serializer.validated_data
+    auth_method = data['auth_methods'].lower()
+    is_google = auth_method == 'google'
+    password = data['password']
 
-        return Response({"message": "User created/updated successfully"})
-    except Exception as e:
-        logger.exception("Registration error")
-        return Response({"error": str(e)}, status=500)
+    if is_google:
+        name_parts = claims.get('name', '').split(' ')
+        first_name, last_name = name_parts[0], ' '.join(name_parts[1:])
+    else:
+        first_name, last_name = data['first_name'], data['last_name']
 
+    user, created = User.objects.get_or_create(
+        firebase_uid=claims['uid'],
+        defaults={
+            'email': email,
+            'username': email,
+            'first_name': first_name,
+            'last_name': last_name,
+            'institution': data['institution'],
+            'bio': data['bio'],
+            'auth_methods': auth_method.upper(),
+            # Google accounts have no password of their own, so a posted one is ignored
+            'password_set': bool(password) and not is_google,
+        },
+    )
+
+    if not created and password:
+        user.set_password(password)
+        user.save()
+        return Response({"message": "Password updated"})
+    if created and password and not is_google:
+        user.set_password(password)
+        user.save()
+    return Response({"message": "User created/updated successfully"})
 
 
 @api_view(['GET'])
 def user_profile(request):
-    try:
-        auth_header = request.headers.get('Authorization', '')
-        if not auth_header:
-            return Response({"error": "No token provided"}, status=401)
-            
-        token = auth_header.split('Bearer ')[1]
-        
-        try:
-            decoded_token = auth.verify_id_token(token)
-        except Exception as token_error:
-            logger.error(f"Token verification failed: {str(token_error)}")
-            return Response({"error": f"Invalid token: {str(token_error)}"}, status=401)
-        
-        try:
-            user = User.objects.get(firebase_uid=decoded_token['uid'])
-            
-            research_interests = list(user.research_interests.values_list('name', flat=True))
-            
-            response_data = {
-                'email': user.email,
-                'institution': getattr(user, 'institution', None),
-                'bio': getattr(user, 'bio', None),
-                'research_interests': research_interests,
-                'auth_methods': getattr(user, 'auth_methods', None),
-                'first_name': getattr(user, 'first_name', None),
-                'last_name': getattr(user, 'last_name', None),
-                'password_set': getattr(user, 'password_set', False)
-            }
-            
-            return Response(response_data)
-            
-        except User.DoesNotExist:
-            logger.warning(f"User not found for firebase_uid: {decoded_token['uid']}")
-            return Response({"error": "User not found"}, status=404)
-        except Exception as user_error:
-            logger.exception(f"Error retrieving user data: {str(user_error)}")
-            return Response({"error": f"User data error: {str(user_error)}"}, status=500)
-            
-    except Exception as e:
-        logger.exception(f"Unhandled exception in user_profile: {str(e)}")
-        return Response({"error": "Internal server error"}, status=500)
-    
+    return Response(UserProfileSerializer(request.user).data)
 
-@api_view(['GET'])
-def check_user(request):
-   try:
-       auth_header = request.headers.get('Authorization', '')
-       if not auth_header:
-           return Response({"error": "No token provided"}, status=401)
-           
-       token = auth_header.split('Bearer ')[1]
-       
-       try:
-           decoded_token = auth.verify_id_token(token)
-           
-           try:
-               user = User.objects.get(firebase_uid=decoded_token['uid'])
-               if user.is_active:  # Check profile completion
-                   return Response(status=200)
-               return Response({"message": "Profile incomplete"}, status=404)
-           except User.DoesNotExist:
-               return Response({"message": "User not found"}, status=404)
-       except Exception:
-           logger.exception("Token verification error")
-           return Response({"error": "Invalid token"}, status=401)
-   except Exception:
-       logger.exception("Unexpected error in check_user")
-       return Response({"error": "Server error"}, status=500)
-   
-   
+
 @api_view(['POST'])
 def set_password(request):
-    try:
-        token = request.headers['Authorization'].split('Bearer ')[1]
-        decoded_token = auth.verify_id_token(token)
-        
-        user = User.objects.get(firebase_uid=decoded_token['uid'])
-        
-        if request.data.get('password'):
-            user.set_password(request.data['password'])
-            user.save()
-            user.password_set = True
-            if 'EMAIL' not in user.auth_methods:
-                user.auth_methods = user.auth_methods + 'EMAIL'
-            user.save()
-            return Response({"message": "Password updated successfully"})
-        else:
-            return Response({"error": "No password provided"}, status=400)
-    except User.DoesNotExist:
-        return Response({"error": "User not found"}, status=404)
-    except Exception as e:
-        return Response({"error": str(e)}, status=500)
+    password = request.data.get('password')
+    if not password:
+        return Response({"error": "No password provided"}, status=400)
+
+    user = request.user
+    user.set_password(password)
+    user.password_set = True
+    if 'EMAIL' not in user.auth_methods:
+        user.auth_methods = user.auth_methods + 'EMAIL'
+    user.save()
+    return Response({"message": "Password updated successfully"})
+
 
 @api_view(['POST'])
 def update_profile(request):
-    try:
-        auth_header = request.headers.get('Authorization', '')
-        if not auth_header:
-            return Response({"error": "No token provided"}, status=401)
-            
-        token = auth_header.split('Bearer ')[1]
-        decoded_token = auth.verify_id_token(token)
-        
-        try:
-            user = User.objects.get(firebase_uid=decoded_token['uid'])
-            data = request.data
-            
-            # Update fields
-            if 'institution' in data:
-                user.institution = data['institution']
-            if 'bio' in data:
-                user.bio = data['bio']
-            if 'first_name' in data:
-                user.first_name = data['first_name']
-            if 'last_name' in data:
-                user.last_name = data['last_name']
-            
-            user.save()
-            
-            if 'research_interests' in data and isinstance(data.get('research_interests'), list):
-                # Clear existing interests
-                user.research_interests.clear()
-                # Add new interests
-                for interest_name in data.get('research_interests', []):
-                    interest, created = ResearchInterest.objects.get_or_create(name=interest_name)
-                    # just the interest object, not the tuple from get_or_create
-                    user.research_interests.add(interest)
-            
-            research_interests = list(user.research_interests.values_list('name', flat=True))
-            
-            return Response({
-                'email': user.email,
-                'institution': user.institution,
-                'bio': user.bio,
-                'research_interests': research_interests,
-                'first_name': user.first_name,
-                'last_name': user.last_name,
-                'password_set': user.password_set
-            })
-            
-        except User.DoesNotExist:
-            return Response({"error": "User not found"}, status=404)
-        except Exception as inner_error:
-            logger.exception("Inner profile update error")
-            return Response({"error": str(inner_error)}, status=500)
-            
-    except Exception as e:
-        logger.exception("Profile update error")
-        return Response({"error": str(e)}, status=500)
-    
-@api_view(['GET'])
-def get_research_interests(request):
-    try:
-        interests = ResearchInterest.objects.all().order_by('name')
-        interest_names = [interest.name for interest in interests]
-        return Response(interest_names)
-    except Exception as e:
-        return Response({"error": str(e)}, status=500)
+    # The frontend only ever sends a list; anything else is treated as "interests not part of this update".
+    payload = {k: v for k, v in request.data.items() if k != 'research_interests' or isinstance(v, list)}
+    serializer = ProfileUpdateSerializer(data=payload)
+    serializer.is_valid(raise_exception=True)
+    changes = dict(serializer.validated_data)
+    interest_names = changes.pop('research_interests', None)
 
-    
-@api_view(['POST'])
-@permission_classes([AllowAny])
-def sync_reset_password(request):
-    try:
-        email = request.data.get('email')
-        password = request.data.get('password')
-
-        user = User.objects.get(email=email)
-        user.set_password(password)
+    user = request.user
+    with transaction.atomic():
+        for field, value in changes.items():
+            setattr(user, field, value)
         user.save()
-        
-        return Response({"message": "Password synced successfully"})
-            
-    except User.DoesNotExist:
-        return Response({"error": "User not found"}, status=404)
-    except Exception as e:
-        return Response({"error": str(e)}, status=500)
+        if interest_names is not None:
+            user.research_interests.set(
+                [ResearchInterest.objects.get_or_create(name=name)[0] for name in interest_names]
+            )
+
+    return Response(UserProfileSerializer(user).data)
+
+
+@api_view(['GET'])
+@authentication_classes([])  # public: a stale token from a logged-in page must not turn this into a 401
+@permission_classes([AllowAny])
+def get_research_interests(request):
+    return Response(list(ResearchInterest.objects.order_by('name').values_list('name', flat=True)))
+
+
+@api_view(['POST'])
+def sync_reset_password(request):
+    # The reset page signs in with the new password first, so the caller is always authenticated.
+    password = request.data.get('password')
+    if not password:
+        return Response({"error": "No password provided"}, status=400)
+
+    request.user.set_password(password)
+    request.user.save()
+    return Response({"message": "Password synced successfully"})
