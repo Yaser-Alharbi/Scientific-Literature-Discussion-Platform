@@ -7,7 +7,7 @@
   },
   "src/app/(livestream)/room/[roomId]/page.tsx": {
     "eslint/no-unused-vars": 12,
-    "react-hooks/exhaustive-deps": 3,
+    "react-hooks/exhaustive-deps": 2,
     "react/no-unescaped-entities": 1,
     "typescript/no-explicit-any": 21
   },
@@ -23,10 +23,6 @@
   "src/app/(user-data)/profile/page.tsx": {
     "eslint/no-unused-vars": 1,
     "react-hooks/exhaustive-deps": 1
-  },
-  "src/app/api/token/route.ts": {
-    "eslint/no-unused-vars": 1,
-    "typescript/no-explicit-any": 1
   },
   "src/app/layout.tsx": {
     "eslint/no-unused-vars": 2
@@ -52,7 +48,6 @@
     "eslint/no-unused-vars": 1
   },
   "src/store/livestreamStore.ts": {
-    "eslint/no-unused-vars": 1,
     "typescript/no-explicit-any": 2
   },
   "src/store/paperStore.ts": {

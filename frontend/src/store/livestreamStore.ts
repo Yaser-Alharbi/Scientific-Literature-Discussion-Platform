@@ -1,42 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { useAuthStore } from './authStore';
 import { api } from '@/lib/api';
-import { auth } from '@/lib/firebase';
-
-interface Room {
-  id: string;
-  room_id: string;
-  title: string;
-  numParticipants?: number;
-  hostId?: string;
-  hostName?: string;
-  research_interests?: string[];
-}
-
-interface Participant {
-  id: string;
-  userId: string;
-  username: string;
-  role: string;
-  joinedAt: string;
-  lastActive: string;
-  isCurrentUser: boolean;
-}
-
-interface SharedExtract {
-  id: string;
-  title: string;
-  authors: string;
-  doi?: string;
-  link: string;
-  pdf_link?: string;
-  publication_link?: string;
-  extract: string;
-  shared_by: string;
-  shared_at: string;
-  page_number?: string;
-}
+import type { Room, RoomParticipant, SharedExtract } from '@/types/room';
 
 interface LivestreamState {
   // Room state
@@ -45,7 +10,7 @@ interface LivestreamState {
   isLoadingRooms: boolean;
   
   // Participants state
-  participants: Participant[];
+  participants: RoomParticipant[];
   currentUserRole: string | null;
   isLoadingParticipants: boolean;
   
@@ -69,7 +34,7 @@ interface LivestreamState {
   setConnectionStatus: (isConnecting: boolean, isConnected: boolean) => void;
   setAvailableRooms: (rooms: Room[]) => void;
   setLoadingRooms: (isLoading: boolean) => void;
-  setParticipants: (participants: Participant[]) => void;
+  setParticipants: (participants: RoomParticipant[]) => void;
   setCurrentUserRole: (role: string | null) => void;
   setLoadingParticipants: (isLoading: boolean) => void;
   setAvailableInterests: (interests: string[]) => void;
@@ -83,31 +48,14 @@ interface LivestreamState {
   // Room operations
   fetchRooms: () => Promise<void>;
   fetchParticipants: (roomId: string) => Promise<void>;
-  createRoom: (title: string, research_interests: string[]) => Promise<Room | null>;
+  createRoom: (title: string, research_interests: string[]) => Promise<Pick<Room, 'id' | 'room_id'>>;
   joinRoom: (roomId: string, username: string, role?: string) => Promise<string | null>;
   leaveRoom: () => void;
   deleteRoom: (roomId: string) => Promise<boolean>;
-  updateParticipantRole: (roomId: string, participantId: string, newRole: string) => Promise<boolean>;
+  updateParticipantRole: (roomId: string, participantId: number | string, newRole: string) => Promise<boolean>;
   fetchResearchInterests: () => Promise<string[]>;
   shareExtractInRoom: (roomId: string, extractData: any) => Promise<boolean>;
   fetchSharedExtracts: (roomId: string) => Promise<void>;
-}
-
-// API endpoints - Using environment variables for deployment flexibility
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL;
-const API_BASE = `${API_BASE_URL}/api/livestream`;
-
-// token endpoint is a Next.js API route, not a Django endpoint
-const API_ENDPOINTS = {
-  TOKEN: `/api/token`,
-  ROOMS: `${API_BASE}/rooms`,
-  CREATE_ROOM: `${API_BASE}/rooms/create`,
-  DELETE_ROOM: (roomId: string) => `${API_BASE}/rooms/${roomId}/delete`,
-  PARTICIPANTS: (roomId: string) => `${API_BASE}/rooms/${roomId}/participants/`,
-  UPDATE_PARTICIPANT_ROLE: (roomId: string, participantId: string) => 
-    `${API_BASE}/rooms/${roomId}/participants/${participantId}/role/`,
-  SHARE_EXTRACT: (roomId: string) => `${API_BASE}/rooms/${roomId}/share-extract/`,
-  ROOM_EXTRACTS: (roomId: string) => `${API_BASE}/rooms/${roomId}/shared-extracts/`,
 }
 
 export const useLivestreamStore = create<LivestreamState>()(
@@ -213,16 +161,7 @@ export const useLivestreamStore = create<LivestreamState>()(
         
         try {
           setLoadingRooms(true);
-          const response = await fetch(API_ENDPOINTS.ROOMS);
-          
-          if (!response.ok) {
-            throw new Error(`Failed to fetch rooms: ${response.status} ${response.statusText}`);
-          }
-          
-          const data = await response.json();
-          
-          // Format rooms to the expected structure
-          setAvailableRooms(data);
+          setAvailableRooms(await api.getRooms());
         } catch (error) {
           console.error('Error fetching rooms:', error);
         } finally {
@@ -235,32 +174,13 @@ export const useLivestreamStore = create<LivestreamState>()(
         
         try {
           setLoadingParticipants(true);
-          const response = await fetch(API_ENDPOINTS.PARTICIPANTS(roomId));
-          
-          if (!response.ok) {
-            throw new Error(`Failed to fetch participants: ${response.status} ${response.statusText}`);
-          }
-          
-          const data = await response.json();
+          const data = await api.getParticipants(roomId);
           setParticipants(data.participants);
           
-          // Make sure currentUserRole is set - either from the API or by finding it
+          // null for visitors who are not signed in
           if (data.currentUserRole) {
             setCurrentUserRole(data.currentUserRole);
-          } else if (data.participants?.length > 0) {
-            // Find current user in participants
-            const authState = useAuthStore.getState();
-            const currentUser = data.participants.find((p: Participant) => 
-              p.isCurrentUser === true || 
-              (authState.user?.email && p.username === authState.user.email)
-            );
-            
-            if (currentUser) {
-              setCurrentUserRole(currentUser.role);
-            }
           }
-          
-          return data;
         } catch (error) {
           console.error('Error fetching participants:', error);
         } finally {
@@ -270,66 +190,7 @@ export const useLivestreamStore = create<LivestreamState>()(
       
       createRoom: async (title: string, research_interests: string[] = []) => {
         try {
-          // Get the fresh token from Firebase
-          // Force token refresh to ensure we have the latest token
-          const currentUser = auth?.currentUser;
-          if (!currentUser) {
-            throw new Error('Not authenticated');
-          }
-          
-          // Force a token refresh
-          const freshToken = await currentUser.getIdToken(true);
-          if (!freshToken) {
-            throw new Error('Failed to get authentication token');
-          }
-          
-          // Update token in authStore
-          useAuthStore.getState().refreshToken();
-          
-          const response = await fetch(API_ENDPOINTS.CREATE_ROOM, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${freshToken}`
-            },
-            body: JSON.stringify({ 
-              name: title,
-              research_interests: research_interests 
-            }),
-          });
-          
-          // Handle the "already has a room" error as a special case
-          if (response.status === 400) {
-            const errorData = await response.json();
-            
-            // Check if it's the specific error about already having an active room
-            if (errorData.error && errorData.error.includes('already have an active room')) {
-              // Find the user's active room by refreshing the room list
-              await get().fetchRooms();
-              
-              // Find the room owned by this user
-              const authState = useAuthStore.getState();
-              const userRooms = get().availableRooms.filter(room => 
-                room.hostId === authState.user?.email // Using email as ID since that's what we have
-              );
-              
-              if (userRooms.length > 0) {
-                return userRooms[0]; // Return the first active room
-              }
-              
-              // If we couldn't find their room, throw a more specific error
-              throw new Error('You already have an active room');
-            }
-            
-            throw new Error(`Failed to create room: ${errorData.error || 'Unknown error'}`);
-          }
-          
-          if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Failed to create room: ${response.status} ${response.statusText} - ${errorText}`);
-          }
-          
-          const data = await response.json();
+          const data = await api.createRoom(title, research_interests);
           
           // Refresh the room list
           await get().fetchRooms();
@@ -346,26 +207,7 @@ export const useLivestreamStore = create<LivestreamState>()(
         try {
           setConnectionStatus(true, false);
           
-          // Get auth token from authStore - this is the key part
-          const authToken = useAuthStore.getState().token;
-          
-          // Build token URL
-          const tokenUrl = `${API_ENDPOINTS.TOKEN}?room=${encodeURIComponent(roomId)}&username=${encodeURIComponent(username)}&role=${encodeURIComponent(role)}`;
-          
-          // Pass the auth token in the headers
-          const headers: HeadersInit = {};
-          if (authToken) {
-            headers.Authorization = `Bearer ${authToken}`;
-          }
-          
-          const response = await fetch(tokenUrl, { headers });
-          
-          if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Failed to get token: ${response.status} ${response.statusText} - ${errorText}`);
-          }
-          
-          const data = await response.json();
+          const data = await api.getRoomToken(roomId, username, role);
           
           if (data.token) {
             setToken(data.token);
@@ -410,16 +252,7 @@ export const useLivestreamStore = create<LivestreamState>()(
       
       deleteRoom: async (roomId) => {
         try {
-          const response = await fetch(API_ENDPOINTS.DELETE_ROOM(roomId), {
-            method: 'DELETE',
-          });
-          
-          if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Failed to delete room: ${response.status} ${response.statusText} - ${errorText}`);
-          }
-          
-          const data = await response.json();
+          const data = await api.deleteRoom(roomId);
           
           if (data.success) {
             // Refresh the room list
@@ -442,21 +275,7 @@ export const useLivestreamStore = create<LivestreamState>()(
       
       updateParticipantRole: async (roomId, participantId, newRole) => {
         try {
-          const response = await fetch(API_ENDPOINTS.UPDATE_PARTICIPANT_ROLE(roomId, participantId), {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${useAuthStore.getState().token}`
-            },
-            body: JSON.stringify({ role: newRole }),
-          });
-          
-          if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Failed to update participant role: ${response.status} ${response.statusText} - ${errorText}`);
-          }
-          
-          const data = await response.json();
+          await api.updateParticipantRole(roomId, participantId, newRole);
           
           // Refresh the participants list to reflect the new role
           if (roomId === get().currentRoomId) {
@@ -494,13 +313,7 @@ export const useLivestreamStore = create<LivestreamState>()(
         
         try {
           // call backend API to get all shared extracts for the room
-          const response = await fetch(API_ENDPOINTS.ROOM_EXTRACTS(roomId));
-          
-          if (!response.ok) {
-            throw new Error(`Failed to fetch shared extracts: ${response.status} ${response.statusText}`);
-          }
-          
-          const data = await response.json();
+          const data = await api.getSharedExtracts(roomId);
           
           if (data.extracts && Array.isArray(data.extracts)) {
             setSharedExtracts(data.extracts);
@@ -522,12 +335,9 @@ export const useLivestreamStore = create<LivestreamState>()(
               reliable: true
             });
           }
-          
-          return data.extracts || [];
         } catch (error) {
           console.error('Error fetching shared extracts:', error);
           setSharedExtracts([]);
-          return [];
         } finally {
           setLoadingExtracts(false);
         }
@@ -535,28 +345,7 @@ export const useLivestreamStore = create<LivestreamState>()(
       
       shareExtractInRoom: async (roomId, extractData) => {
         try {
-          const { token } = useAuthStore.getState();
-          
-          if (!token) {
-            throw new Error('Not authenticated');
-          }
-          
-          // Call backend API to save the extract
-          const response = await fetch(API_ENDPOINTS.SHARE_EXTRACT(roomId), {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify(extractData),
-          });
-          
-          if (!response.ok) {
-            const errorText = await response.text();
-            throw new Error(`Failed to share extract: ${response.status} ${response.statusText} - ${errorText}`);
-          }
-          
-          const data = await response.json();
+          const data = await api.shareExtract(roomId, extractData);
           
           // Add the extract to our local state
           if (data.extract) {

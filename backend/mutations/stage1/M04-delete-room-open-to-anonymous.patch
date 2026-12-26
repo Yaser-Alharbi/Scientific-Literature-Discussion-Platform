@@ -1,0 +1,20 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 0ee698f..6ce8470 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -148,13 +148,13 @@ def room_participants(request, room_id):
+         )
+ 
+ @api_view(['DELETE'])
+-@permission_classes([IsAuthenticated])
++@permission_classes([AllowAny])
+ def delete_room(request, room_id):
+     """Delete a room and clean up resources"""
+     try:
+         room = Room.objects.get(room_id=room_id)
+         
+-        if room.host != request.user:
++        if request.user.is_authenticated and room.host != request.user:
+             return Response(
+                 {'error': 'Only the host can delete a room'},
+                 status=status.HTTP_403_FORBIDDEN

@@ -64,7 +64,6 @@ def handle_participant_left(event_data):
     
     room_name = room_info.get('name')
     participant_identity = participant_info.get('identity')
-    participant_name = participant_info.get('name', 'Unknown')
     
     
     if room_name:
@@ -72,7 +71,7 @@ def handle_participant_left(event_data):
             room = Room.objects.get(room_id=room_name)
             
             # Remove participant from database if they exist
-            if participant_identity or participant_name:
+            if participant_identity:
                 from django.contrib.auth import get_user_model
                 User = get_user_model()
                 
@@ -111,38 +110,6 @@ def handle_participant_left(event_data):
                                         
                         except User.DoesNotExist:
                             logger.warning(f"[PARTICIPANT LEFT] User with ID {participant_identity} not found")
-                    
-                    # If not found by ID, try by username/name
-                    if participant_name and participant_name != 'Unknown':
-                        # Find users with matching username
-                        matching_users = User.objects.filter(username=participant_name)
-                        
-                        if matching_users.exists():
-                            for user in matching_users:
-                                Participant.objects.filter(room=room, user=user).delete()
-                                
-                                # Check if the user was a host
-                                if room.host == user:
-                                    
-                                    # Handle host leaving - mark room inactive and delete all participants
-                                    room.is_active = False
-                                    room.save()
-                                    
-                                    # Delete all participants for this room
-                                    Participant.objects.filter(room=room).delete()
-                                    
-                                    # Delete the LiveKit room
-                                    try:
-                                        @sync_livekit
-                                        async def delete_livekit_room():
-                                            async with get_livekit_client() as client:
-                                                await client.room.delete_room(
-                                                    DeleteRoomRequest(room=room_name)
-                                                )
-                                        
-                                        delete_livekit_room()
-                                    except Exception:
-                                        logger.exception("[PARTICIPANT LEFT] Error deleting LiveKit room")
                     
                     # Fallback: try to find anonymous participants
                     if participant_identity and participant_identity.startswith('anonymous-'):

@@ -1,13 +1,16 @@
 diff --git a/backend/authentication/authentication.py b/backend/authentication/authentication.py
-index 19562fc..b8e711a 100644
+index fd46d0c..a92f1be 100644
 --- a/backend/authentication/authentication.py
 +++ b/backend/authentication/authentication.py
-@@ -60,7 +60,7 @@ class FirebaseAuthentication(authentication.BaseAuthentication):
-     @staticmethod
-     def _allows_anonymous(request):
-         view = request.parser_context['view']
--        return any(isinstance(permission, AllowAny) for permission in view.get_permissions())
-+        return any(True for permission in view.get_permissions())
+@@ -41,7 +41,10 @@ class FirebaseAuthentication(authentication.BaseAuthentication):
+         if token is None:
+             return None
  
-     def authenticate_header(self, request):
-         return 'Bearer'
+-        decoded_token = verify_firebase_token(token)
++        try:
++            decoded_token = verify_firebase_token(token)
++        except exceptions.AuthenticationFailed:
++            return None
+         try:
+             user = User.objects.get(firebase_uid=decoded_token.get('uid'))
+         except User.DoesNotExist:

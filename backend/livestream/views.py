@@ -33,14 +33,6 @@ def room_list(request):
         # Count participants
         participant_count = Participant.objects.filter(room=room).count()
         
-        # Get host details - use full name if available
-        host_name = "Unknown"
-        if room.host:
-            if room.host.first_name or room.host.last_name:
-                host_name = f"{room.host.first_name} {room.host.last_name}".strip()
-            else:
-                host_name = room.host.username
-        
         # Get research interests
         research_interests = [interest.name for interest in room.research_interests.all()]
         
@@ -50,7 +42,7 @@ def room_list(request):
             'title': room.name,
             'numParticipants': participant_count,
             'hostId': str(room.host.id) if room.host else None,
-            'hostName': host_name,
+            'hostName': room.host.display_name if room.host else 'Unknown',
             'createdAt': room.created_at.isoformat(),
             'isActive': room.is_active,
             'research_interests': research_interests
@@ -115,7 +107,7 @@ def room_participants(request, room_id):
             participants_data.append({
                 'id': participant.id,
                 'userId': participant.user.id,
-                'username': participant.user.username,
+                'displayName': participant.user.display_name,
                 'role': participant.role,
                 'joinedAt': participant.joined_at,
                 'lastActive': participant.last_active,
@@ -134,7 +126,7 @@ def room_participants(request, room_id):
             participants_data.append({
                 'id': 'temp-' + str(user.id),
                 'userId': user.id,
-                'username': user.username,
+                'displayName': user.display_name,
                 'role': current_user_role,
                 'joinedAt': timezone.now().isoformat(),
                 'lastActive': timezone.now().isoformat(),
@@ -156,15 +148,13 @@ def room_participants(request, room_id):
         )
 
 @api_view(['DELETE'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def delete_room(request, room_id):
     """Delete a room and clean up resources"""
     try:
         room = Room.objects.get(room_id=room_id)
         
-        # Check if authenticated user is host
-        user = request.user
-        if user.is_authenticated and room.host != user:
+        if room.host != request.user:
             return Response(
                 {'error': 'Only the host can delete a room'},
                 status=status.HTTP_403_FORBIDDEN
@@ -355,7 +345,7 @@ def get_room_token(request, room_id):
                 participant.save()
                 
             identity = str(user.id)
-            name = user.username
+            name = user.display_name
         else:
             # Anonymous users always get viewer role
             requested_role = 'viewer'
@@ -550,7 +540,7 @@ def share_extract_in_room(request, room_id):
                 'publication_link': shared_extract.link,
                 'extract': shared_extract.extract,
                 'page_number': shared_extract.page_number,
-                'shared_by': shared_extract.shared_by.username,
+                'shared_by': shared_extract.shared_by.display_name,
                 'shared_at': shared_extract.shared_at.isoformat()
             }
         }, status=status.HTTP_201_CREATED)
@@ -591,7 +581,7 @@ def get_room_extracts(request, room_id):
                 'publication_link': extract.link,  # Use link as fallback
                 'extract': extract.extract,
                 'page_number': extract.page_number,
-                'shared_by': extract.shared_by.username,
+                'shared_by': extract.shared_by.display_name,
                 'shared_at': extract.shared_at.isoformat()
             })
         
@@ -658,7 +648,7 @@ def update_participant_role(request, room_id, participant_id):
             'participant': {
                 'id': participant.id,
                 'userId': participant.user.id,
-                'username': participant.user.username,
+                'displayName': participant.user.display_name,
                 'role': participant.role
             }
         })

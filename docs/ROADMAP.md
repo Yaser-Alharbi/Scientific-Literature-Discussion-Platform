@@ -63,7 +63,7 @@ Work in this order. Each area starts with a short analysis in `docs/core/<area>.
 - Review saving, listing, deleting, the extract modal and the extracts page.
 
 **Rooms**
-- Rewrite `handle_participant_left`: a host leaving deletes the LiveKit room twice, and anonymous viewers are never removed. Flip `test_known_bug_host_left_deletes_room_twice`, `test_known_bug_anonymous_participant_not_removed`, `test_known_bug_anonymous_join_raises` and `test_known_bug_anonymous_join_returns_400`.
+- Rewrite `handle_participant_left`: anonymous viewers are never removed. Flip `test_known_bug_anonymous_participant_not_removed`, `test_known_bug_anonymous_join_raises` and `test_known_bug_anonymous_join_returns_400`.
 - Reopening a room shows the extracts from its last session, because the room row is reused.
 - Reusing another room's name fails with a 500 after the LiveKit room is already created.
 - Split the 1,415-line room page into components. Do it here so stage 4 only changes the design.
