@@ -2,7 +2,7 @@
 
 Status: `[ ]` todo · `[~]` in progress · `[x]` done. Update on completion.
 
-Each phase is built on its own branch (see the Branch column), merged into `cleanup` through a PR by the user; the phase is ticked in that PR.
+Each phase is built on its own branch (see the Branch column), merged into `main` through a PR by the user; the phase is ticked in that PR.
 
 Direction: **fix and rebuild the core first; deploy last.** Same stack (Django, Next.js, Firebase, LiveKit), same features (auth/profile, paper search, extracts, rooms). The existing code is the base: fix and clean up first, redesign a piece only when that is clearly better, and reuse what the old version got right.
 
