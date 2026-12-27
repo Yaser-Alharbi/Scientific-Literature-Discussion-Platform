@@ -52,7 +52,7 @@ End-to-end through the real frontend, backend and Firebase, so run it against yo
 3. Chrome installed; Selenium 4 fetches a matching driver itself.
 4. `cd backend && RUN_SELENIUM=1 python manage.py test authentication.tests` runs headless. Add `SELENIUM_HEADED=1` to watch the browser, `FRONTEND_URL=http://host:port` if the frontend is elsewhere.
 
-Frontend (Node 22.12 or newer, which Oxlint requires), from `frontend/` after `npm ci`:
+Frontend (Node 22.15 or newer, which the store tests need for `registerHooks`), from `frontend/` after `npm ci`:
 - `npm run lint` runs Oxlint with the rules in `.oxlintrc.json`. It fails on any finding beyond `lint-baseline.json` (keyed by file and rule), ignores `eslint-disable` comments and rejects `oxlint-disable` comments. `npm run lint:full` prints the raw report. After fixing findings, `node scripts/lint-baseline.mjs --update` lowers the baseline; it refuses to raise it.
 - `npm run typecheck` runs `tsc --noEmit`.
 - `npm run test` runs `tests/*.test.ts` with Node's built-in runner. It uses `--experimental-strip-types`.

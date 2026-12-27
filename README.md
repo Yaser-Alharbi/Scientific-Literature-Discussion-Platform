@@ -25,7 +25,7 @@ The Next.js frontend talks to a Django REST API. In development, Next.js proxies
 
 ### Prerequisites
 
-Python 3.11+, Node.js 22.12+, a Firebase project (Email/Password + Google auth enabled), a LiveKit Cloud account, and a free OpenAlex API key.
+Python 3.11+, Node.js 22.15+, a Firebase project (Email/Password + Google auth enabled), a LiveKit Cloud account, and a free OpenAlex API key.
 
 ### Backend
 
