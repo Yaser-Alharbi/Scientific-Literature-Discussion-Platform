@@ -229,14 +229,8 @@ LIVEKIT_API_KEY = os.getenv('LIVEKIT_API_KEY')
 LIVEKIT_API_SECRET = os.getenv('LIVEKIT_API_SECRET')
 LIVEKIT_API_URL = os.getenv('LIVEKIT_API_URL')
 
-# SerpAPI settings
-SERPAPI_KEY = os.getenv('SERPAPI_KEY')
-
-# Email required for Unpaywall API access
-UNPAYWALL_EMAIL = os.getenv('UNPAYWALL_EMAIL')
-
-# Contact email for CrossRef's polite pool, which is less contended than the public pool
-CROSSREF_EMAIL = os.getenv('CROSSREF_EMAIL', UNPAYWALL_EMAIL)
+# OpenAlex settings. Search also works without a key, on a small daily allowance shared with other users
+OPENALEX_API_KEY = os.getenv('OPENALEX_API_KEY')
 
 
 TEST_RUNNER = 'django_backend.test_runner.NetworkBlockingRunner'

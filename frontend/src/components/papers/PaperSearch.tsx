@@ -1,7 +1,7 @@
 // frontend/src/components/papers/PaperSearch.tsx
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState } from 'react';
 import { usePaperStore } from '@/store/paperStore';
 import ExtractModal from './ExtractModal';
 
@@ -20,27 +20,6 @@ export default function PaperSearch() {
   const [currentPage, setCurrentPage] = useState(1);
   const resultsPerPage = 10;
   
-  // for dropdown toggle
-  const [openDropdownIndex, setOpenDropdownIndex] = useState<number | null>(null);
-  const dropdownRefs = useRef<Array<HTMLDivElement | null>>([]);
-  
-  // handle clicks outside dropdown to close it
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (openDropdownIndex !== null && 
-          dropdownRefs.current[openDropdownIndex] && 
-          !dropdownRefs.current[openDropdownIndex]?.contains(event.target as Node)) {
-        setOpenDropdownIndex(null);
-      }
-    }
-    
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [openDropdownIndex]);
-  
-  
   const [hasSearched, setHasSearched] = useState(false);
   
   const handleSearch = (e: React.FormEvent) => {
@@ -58,10 +37,6 @@ export default function PaperSearch() {
   
   const paginate = (pageNumber: number) => setCurrentPage(pageNumber);
   
-  const toggleDropdown = (index: number) => {
-    setOpenDropdownIndex(openDropdownIndex === index ? null : index);
-  };
-  
   return (
     <div className="bg-gray-900/40 backdrop-blur-md rounded-xl p-6 shadow-lg border border-gray-800 overflow-hidden relative">
       {/* Glow effects */}
@@ -74,7 +49,7 @@ export default function PaperSearch() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search Google Scholar..."
+            placeholder="Search papers..."
             className="flex-grow p-3 bg-gray-800/80 border border-gray-700 rounded-l-lg text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
           />
           <button
@@ -94,177 +69,78 @@ export default function PaperSearch() {
       )}
       
       <div className="space-y-4">
-        {currentResults.map((result, index) => {
-          // check if any pdf resources are available
-          const resources = result.resources || [];
-          const hasPdfResources = resources.length > 0;
-          const pdfResource = hasPdfResources ? resources[0] : null;
-          const hasMultipleResources = resources.length > 1;
-          
-          // calculate unique index for this dropdown in the page
-          const dropdownIndex = (currentPage - 1) * resultsPerPage + index;
-          
-          return (
-            <div key={index} className="bg-gray-800/60 backdrop-blur-sm rounded-lg p-5 relative border border-gray-700 hover:border-gray-600 transition-colors">
-              
-              {/* Save Extract Button in top right corner */}
-              <button
-                onClick={() => openExtractModal(result)}
-                className="absolute top-2 right-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs px-3 py-1 rounded-lg hover:from-blue-500 hover:to-indigo-500 transition-all duration-200"
-                title="Save Extract"
-              >
-                Save Extract
-              </button>
-              
-              <h2 className="text-xl font-semibold mb-2 pr-28">
-                <a href={result.link} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">
-                  {result.title}
-                </a>
-              </h2>
-              
-              {result.publication_info?.summary && (
-                <p className="mb-1 text-gray-300">
-                  {result.publication_info.summary}
-                </p>
-              )}
-              
-              {/* doi information */}
-              {result.doi ? (
-                <p className="text-sm text-gray-300 mb-2">
-                  DOI: <a href={`https://doi.org/${result.doi}`} className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">{result.doi}</a>
-                </p>
-              ) : (
-                <p className="text-sm text-gray-300 mb-2">DOI: Not available</p>
-              )}
-              
-              {/* combined pdf access area for primary pdf and additional resources */}
-              <div className="mb-2 mt-3">
-                {/* first priority: unpaywall pdf */}
-                {result.unpaywall?.pdf_url ? (
-                  <div className="inline-block relative">
-                    <div>
-                      <a 
-                        href={result.unpaywall.pdf_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="bg-gradient-to-r from-green-600 to-green-700 text-white px-4 py-1.5 rounded-l-lg text-sm hover:from-green-500 hover:to-green-600 inline-block transition-all duration-200"
-                      >
-                        Open PDF
-                      </a>
-                      
-                      {/* if there are additional resources, add a dropdown-style menu */}
-                      {hasPdfResources && (
-                        <div 
-                          ref={el => {
-                            dropdownRefs.current[dropdownIndex] = el;
-                          }}
-                          className="relative inline-block"
-                        >
-                          <button 
-                            className="bg-gradient-to-r from-green-700 to-green-800 text-white px-2 py-1.5 border-l border-green-500 rounded-r-lg text-sm hover:from-green-600 hover:to-green-700 transition-all duration-200"
-                            onClick={() => toggleDropdown(dropdownIndex)}
-                          >
-                            ▼
-                          </button>
-                          
-                          {openDropdownIndex === dropdownIndex && (
-                            <div className="absolute left-0 mt-1 z-10 bg-gray-800 border border-gray-700 rounded-lg shadow-lg">
-                              {resources.map((resource, i) => (
-                                <a 
-                                  key={i}
-                                  href={resource.link}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="block px-4 py-2 text-sm hover:bg-gray-700 whitespace-nowrap transition-colors"
-                                >
-                                  Google Scholar: {resource.title} [{resource.file_format}]
-                                </a>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <div className="text-xs text-gray-400 mt-1">Source: Unpaywall</div>
-                  </div>
-                ) : hasPdfResources && pdfResource ? (
-                  // second priority: resource pdf if no unpaywall pdf
-                  <div className="inline-block relative">
-                    <div>
-                      <a 
-                        href={pdfResource.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="bg-gradient-to-r from-green-600 to-green-700 text-white px-4 py-1.5 rounded-l-lg text-sm hover:from-green-500 hover:to-green-600 inline-block transition-all duration-200"
-                      >
-                        Open PDF
-                      </a>
-                      
-                      {/* if there are multiple resources, add a dropdown */}
-                      {hasMultipleResources && (
-                        <div 
-                          ref={el => {
-                            dropdownRefs.current[dropdownIndex] = el;
-                          }}
-                          className="relative inline-block"
-                        >
-                          <button 
-                            className="bg-gradient-to-r from-green-700 to-green-800 text-white px-2 py-1.5 border-l border-green-500 rounded-r-lg text-sm hover:from-green-600 hover:to-green-700 transition-all duration-200"
-                            onClick={() => toggleDropdown(dropdownIndex)}
-                          >
-                            ▼
-                          </button>
-                          
-                          {openDropdownIndex === dropdownIndex && (
-                            <div className="absolute left-0 mt-1 z-10 bg-gray-800 border border-gray-700 rounded-lg shadow-lg">
-                              {resources.slice(1).map((resource, i) => (
-                                <a 
-                                  key={i}
-                                  href={resource.link}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="block px-4 py-2 text-sm hover:bg-gray-700 whitespace-nowrap transition-colors"
-                                >
-                                  Google Scholar: {resource.title} [{resource.file_format}]
-                                </a>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <div className="text-xs text-gray-400 mt-1">Source: Google Scholar</div>
-                  </div>
-                ) : (
-                  // no pdfs available
-                  <div className="inline-block">
-                    <span className="bg-gray-700 text-gray-300 px-4 py-1.5 rounded-lg text-sm inline-block cursor-not-allowed border border-gray-600">
-                      PDF Not Available
-                    </span>
-                  </div>
-                )}
-              </div>
-              
-              {result.snippet && (
-                <p className="mb-3 text-gray-300">{result.snippet}</p>
-              )}
-              
-              <div className="flex flex-wrap gap-2 mt-3">
-                {/* citation link */}
-                {result.inline_links?.cited_by && (
+        {currentResults.map((result, index) => (
+          <div key={index} className="bg-gray-800/60 backdrop-blur-sm rounded-lg p-5 relative border border-gray-700 hover:border-gray-600 transition-colors">
+            
+            {/* Save Extract Button in top right corner */}
+            <button
+              onClick={() => openExtractModal(result)}
+              className="absolute top-2 right-2 bg-gradient-to-r from-blue-600 to-indigo-600 text-white text-xs px-3 py-1 rounded-lg hover:from-blue-500 hover:to-indigo-500 transition-all duration-200"
+              title="Save Extract"
+            >
+              Save Extract
+            </button>
+            
+            <h2 className="text-xl font-semibold mb-2 pr-28">
+              <a href={result.link} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">
+                {result.title}
+              </a>
+            </h2>
+            
+            {result.authors && (
+              <p className="mb-1 text-gray-300">{result.authors}</p>
+            )}
+            
+            {result.publication_info && (
+              <p className="mb-1 text-gray-300">{result.publication_info}</p>
+            )}
+            
+            {/* doi information */}
+            {result.doi ? (
+              <p className="text-sm text-gray-300 mb-2">
+                DOI: <a href={`https://doi.org/${result.doi}`} className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">{result.doi}</a>
+              </p>
+            ) : (
+              <p className="text-sm text-gray-300 mb-2">DOI: Not available</p>
+            )}
+            
+            <div className="mb-2 mt-3">
+              {result.pdf_link ? (
+                <div className="inline-block">
                   <a 
-                    href={result.inline_links.cited_by.link}
+                    href={result.pdf_link}
                     target="_blank"
-                    rel="noopener noreferrer" 
-                    className="bg-blue-900/60 border border-blue-800/70 text-white px-3 py-1 rounded-full text-sm hover:bg-blue-800/60 transition-colors"
+                    rel="noopener noreferrer"
+                    className="bg-gradient-to-r from-green-600 to-green-700 text-white px-4 py-1.5 rounded-lg text-sm hover:from-green-500 hover:to-green-600 inline-block transition-all duration-200"
                   >
-                    Cited by {result.inline_links.cited_by.total}
+                    Open PDF
                   </a>
-                )}
-              </div>
+                  <div className="text-xs text-gray-400 mt-1">Source: OpenAlex</div>
+                </div>
+              ) : (
+                <span className="bg-gray-700 text-gray-300 px-4 py-1.5 rounded-lg text-sm inline-block cursor-not-allowed border border-gray-600">
+                  PDF Not Available
+                </span>
+              )}
             </div>
-          );
-        })}
+            
+            {result.snippet && (
+              <p className="mb-3 text-gray-300">{result.snippet}</p>
+            )}
+            
+            <div className="flex flex-wrap gap-2 mt-3">
+              {/* citation link */}
+              <a 
+                href={result.cited_by_link}
+                target="_blank"
+                rel="noopener noreferrer" 
+                className="bg-blue-900/60 border border-blue-800/70 text-white px-3 py-1 rounded-full text-sm hover:bg-blue-800/60 transition-colors"
+              >
+                Cited by {result.cited_by}
+              </a>
+            </div>
+          </div>
+        ))}
         
         {results.length === 0 && !isLoading && query && !error && hasSearched && (
           <p className="text-gray-400 text-center p-4">No results found.</p>

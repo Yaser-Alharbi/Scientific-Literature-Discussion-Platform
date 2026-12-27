@@ -12,9 +12,7 @@ from testsupport.fakes import FakeHTTP
 
 FIXTURES = Path(__file__).parent / 'fixtures'
 
-CROSSREF = 'api.crossref.org'
-UNPAYWALL = 'api.unpaywall.org'
-SERPAPI = 'serpapi.com'
+OPENALEX = 'api.openalex.org'
 
 
 def fixture(name):
@@ -37,4 +35,6 @@ class FakedNetworkMixin:
         self.http = FakeHTTP()
         self.clock = FakeClock()
         stack.enter_context(self.http.installed())
-        stack.enter_context(self.clock.installed('papers.services', 'papers.views'))
+        stack.enter_context(self.clock.installed(
+            'django.core.cache.backends.base', 'django.core.cache.backends.locmem',
+        ))

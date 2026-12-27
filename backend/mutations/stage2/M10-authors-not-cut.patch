@@ -1,0 +1,13 @@
+diff --git a/backend/papers/services.py b/backend/papers/services.py
+index 46ef08f..2d86f5f 100644
+--- a/backend/papers/services.py
++++ b/backend/papers/services.py
+@@ -67,7 +67,7 @@ def _authors(authorships):
+     names = [(authorship['author'] or {}).get('display_name') for authorship in authorships or []]
+     names = [name for name in names if name]
+     # the database field for a saved extract holds 500 characters, and some papers have 100 authors
+-    return ', '.join(names[:MAX_AUTHORS]) + (' et al.' if len(names) > MAX_AUTHORS else '')
++    return ', '.join(names) + (' et al.' if len(names) > MAX_AUTHORS else '')
+ 
+ 
+ def _snippet(inverted_index):

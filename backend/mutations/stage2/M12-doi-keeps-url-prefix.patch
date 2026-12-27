@@ -1,0 +1,13 @@
+diff --git a/backend/papers/services.py b/backend/papers/services.py
+index 46ef08f..d2477f5 100644
+--- a/backend/papers/services.py
++++ b/backend/papers/services.py
+@@ -55,7 +55,7 @@ def _to_paper(work):
+         'authors': _authors(work['authorships']),
+         'publication_info': ', '.join(str(part) for part in (venue, work['publication_year']) if part),
+         'link': location.get('landing_page_url') or doi_url or work['id'],
+-        'doi': doi_url.removeprefix('https://doi.org/') if doi_url else None,
++        'doi': doi_url,
+         'pdf_link': (work['best_oa_location'] or {}).get('pdf_url'),
+         'snippet': _snippet(work['abstract_inverted_index']),
+         'cited_by': work['cited_by_count'] or 0,

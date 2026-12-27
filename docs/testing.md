@@ -18,7 +18,7 @@ Tests must catch real breaks. An agent that can read the tests and write code th
 - **Expected values are hand-derived literals.** Never compute the expected value with the code under test or its helpers (a mirror assertion is always true).
 - **Tests behavior, not text or constants.** No asserting that a file contains a line, that a constant has a value, or that a removed name stays removed.
 - **Tests our code, not the framework.** Test the routes, queries, payloads and decisions we wrote, not Django, DRF or Next.js internals. Trivial getters and forwarding need no test.
-- **Real code over mocks.** Fake only external boundaries: SerpAPI, CrossRef, Unpaywall, LiveKit, Firebase and the network. Never assert on the mock itself. Learn the real method's side effects before faking it.
+- **Real code over mocks.** Fake only external boundaries: OpenAlex, LiveKit, Firebase and the network. Never assert on the mock itself. Learn the real method's side effects before faking it.
 - **Fakes are specific and complete:** one fixture per branch (success, 4xx/5xx, timeout, malformed body), mirroring the full real response shape, with call counts and arguments asserted where they are part of the contract.
 - **Production code carries production methods only.** Helpers that only tests use live in test utilities.
 - One behavior per test, a clear name.
@@ -32,7 +32,7 @@ Tests must catch real breaks. An agent that can read the tests and write code th
 For each test you wrote, mentally (or actually) apply realistic bugs to the production code: wrong constant or argument, wrong branch, missing side effect, empty return, missing validation for empty/zero/malformed/unauthorized input. At least one test must fail for each. Revert any real mutation afterward. A mutation nothing catches means the behavior is unprotected or the test is tautological.
 
 ## Project specifics
-- SerpAPI is paid: always fake it. Firebase, LiveKit and network calls are faked at the boundary.
+- OpenAlex has a daily limit: always fake it. Firebase, LiveKit and network calls are faked at the boundary.
 - Backend: Django's test runner (`python manage.py test`) on SQLite, no browser. The Selenium suite in `authentication/tests.py` is optional.
 - Run the whole project suite before calling anything done, not just the new test file, and name any failure.
 
@@ -59,7 +59,7 @@ Frontend (Node 22.12 or newer, which Oxlint requires), from `frontend/` after `n
 - `npm run build` needs the `NEXT_PUBLIC_*` variables from `.env.example` set (placeholder values are enough for a build), otherwise Firebase fails while prerendering `/Login`.
 
 ### The network guard
-`django_backend.test_runner.NetworkBlockingRunner` blocks every non-loopback DNS lookup and connection while tests run, and clears proxy variables so a loopback proxy cannot be used to get out. It raises `NetworkAccessBlocked`, a `BaseException` on purpose: production code catches `Exception` around its third-party calls (the `enrich_*` loops, `search_scholar`, `FirebaseAuthentication`), and an ordinary exception would be swallowed and leave the test green. A test that reaches the network therefore errors with that name; fix it by faking the boundary with `testsupport/` (`FakeHTTP`, `FakeLiveKit`, `fake_firebase`, `FakeClock`), never by catching the error.
+`django_backend.test_runner.NetworkBlockingRunner` blocks every non-loopback DNS lookup and connection while tests run, and clears proxy variables so a loopback proxy cannot be used to get out. It raises `NetworkAccessBlocked`, a `BaseException` on purpose: production code catches `Exception` around its third-party calls (`search_papers`, `FirebaseAuthentication`), and an ordinary exception would be swallowed and leave the test green. A test that reaches the network therefore errors with that name; fix it by faking the boundary with `testsupport/` (`FakeHTTP`, `FakeLiveKit`, `fake_firebase`, `FakeClock`), never by catching the error.
 
 ### The mutation runner
 `mutations/<phase>/*.patch` are one-line production-code bugs written before the tests that must catch them. The runner applies each one in turn, runs the suite and reverts it. A mutant counts as killed only if the suite fails and still runs the same number of tests. A patch that no longer applies is stale; one that does not compile or fails `manage.py check` is invalid; neither counts as a kill, and either fails the run.

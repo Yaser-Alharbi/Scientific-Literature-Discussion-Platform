@@ -89,7 +89,7 @@ Check everything as an attacker would, then as a user would. Nothing moves to Lo
 
 **Everything works as intended**
 - Write one checklist covering every core feature, including failures: no network, expired login, empty results, camera refused, two users in one room.
-- Run it with real Firebase, LiveKit and SerpAPI, and on PostgreSQL.
+- Run it with real Firebase, LiveKit and OpenAlex, and on PostgreSQL.
 - Record each finding with its severity in `docs/reports/stage-3-security.md`.
 
 Done when: every checklist item passes and no critical, high or medium finding is open. Low findings are fixed or accepted by the user in writing.
@@ -106,7 +106,7 @@ Done when: every page has been checked in a browser at desktop and mobile widths
 - Frontend on Vercel, backend and PostgreSQL on Render or Railway. Confirm with the user before creating anything.
 - Set the live URLs in Firebase's authorized domains, CORS and LiveKit's webhook settings.
 - `next.config.js`: remove the `localhost:8000` rewrites and `eslint.ignoreDuringBuilds`.
-- Add `CROSSREF_EMAIL` and the `DATABASE_*` variables to `.env.example`. Set `STATIC_URL` once. Decide whether to keep `backend/.s2i/`.
+- Add the `DATABASE_*` variables to `.env.example`. Set `STATIC_URL` once. Decide whether to keep `backend/.s2i/`.
 - Repeat the main stage 3 checks on the live URL.
 
 Done when: login, search, extracts and a room all work on the live URL.
@@ -122,7 +122,7 @@ Done when: someone who has never seen the project can open the link and try ever
 
 ## Decisions
 Settled choices. Do not reopen them without the user.
-- Keep the stack: Django/DRF, Next.js 14, Firebase auth, LiveKit, SerpAPI, PostgreSQL in production.
+- Keep the stack: Django/DRF, Next.js 14, Firebase auth, LiveKit, OpenAlex, PostgreSQL in production. OpenAlex is the only paper search service, with no backup.
 - Keep the features: auth and profile, paper search, extracts, rooms. One-click demo login is the only addition.
 - Fix first. Redesign only when clearly better and approved, building on the existing code.
 - Order: room security, core fixes, security checks, looks, deploy, demo.
@@ -140,3 +140,4 @@ Findings outside the current stage go here, with the stage they belong to.
 - **Stage 3:** A token issued before a room closed can still open that room in LiveKit until it expires, 6 hours after it was issued. Give room tokens a short lifetime.
 - **Stage 4:** The sign-up form shows Firebase's raw text, such as "Firebase: Error (auth/email-already-in-use)." The login form already turns these codes into plain sentences.
 - **Stage 3:** The home page shows a person as signed in from data saved in the browser, without asking the server. Someone whose account was removed from the database looks signed in until they open a page that loads their profile.
+- **Stage 2:** `register` in `authStore.ts` calls `signOut(auth)` without `await`, unlike the other login actions, so an error there is not caught. Add `await` in `s2-finish`, which changes that function anyway.

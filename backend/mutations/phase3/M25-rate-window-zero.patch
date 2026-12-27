@@ -1,13 +1,13 @@
 diff --git a/backend/papers/views.py b/backend/papers/views.py
-index 2aaa9cb..6b71536 100644
+index 111e3d9..49d99a6 100644
 --- a/backend/papers/views.py
 +++ b/backend/papers/views.py
-@@ -24,7 +24,7 @@ def search_scholar(request):
-     cache_key = f'scholar_search_{user_id}'
-     last_request_time = cache.get(cache_key)
-     
--    if last_request_time and (time.time() - last_request_time) < 5:
-+    if last_request_time and (time.time() - last_request_time) < 0:
+@@ -34,7 +34,7 @@ def search_papers(request):
+     # rate limiting - allow only one request per 5 seconds per user
+     # add() checks and takes the slot in one step, so two searches sent at once cannot both pass
+     rate_key = f'paper_search_slot_{request.user.id}'
+-    if not cache.add(rate_key, True, 5):
++    if not cache.add(rate_key, True, 0):
          return Response({
              'error': 'Rate limit exceeded. Please wait a moment before trying again.'
          }, status=429)
