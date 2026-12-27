@@ -1,22 +1,21 @@
 diff --git a/backend/papers/views.py b/backend/papers/views.py
-index 2ea9edc..159aaca 100644
+index 111e3d9..512e708 100644
 --- a/backend/papers/views.py
 +++ b/backend/papers/views.py
-@@ -41,9 +41,6 @@ def search_papers(request):
+@@ -34,7 +34,7 @@ def search_papers(request):
+     # rate limiting - allow only one request per 5 seconds per user
+     # add() checks and takes the slot in one step, so two searches sent at once cannot both pass
+     rate_key = f'paper_search_slot_{request.user.id}'
+-    if not cache.add(rate_key, True, 5):
++    if cache.get(rate_key):
+         return Response({
              'error': 'Rate limit exceeded. Please wait a moment before trying again.'
          }, status=429)
-     
--    # recorded before the call, so two searches sent at once cannot both pass
--    cache.set(rate_key, time.time(), 300)
--    
-     try:
-         papers = search_openalex(query)
-     except OpenAlexError as e:
-@@ -57,6 +54,7 @@ def search_papers(request):
+@@ -52,6 +52,7 @@ def search_papers(request):
          logger.error('Paper search failed: %s', type(e).__name__)
          return Response({'error': 'Paper search failed. Please try again.'}, status=500)
      
-+    cache.set(rate_key, time.time(), 300)
++    cache.set(rate_key, True, 5)
      cache.set(results_key, papers, SEARCH_CACHE_SECONDS)
      return Response({'results': papers})
  

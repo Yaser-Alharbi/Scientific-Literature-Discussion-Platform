@@ -1,5 +1,5 @@
 diff --git a/backend/papers/services.py b/backend/papers/services.py
-index 46ef08f..94ee7c0 100644
+index 5d0ebc6..e90e37f 100644
 --- a/backend/papers/services.py
 +++ b/backend/papers/services.py
 @@ -9,7 +9,7 @@ OPENALEX_FIELDS = (
@@ -9,5 +9,5 @@ index 46ef08f..94ee7c0 100644
 -RESULTS_PER_SEARCH = 20
 +RESULTS_PER_SEARCH = 10
  MAX_AUTHORS = 10
+ TITLE_LENGTH = 500  # what PaperExtract.title holds
  SNIPPET_LENGTH = 300
- 
