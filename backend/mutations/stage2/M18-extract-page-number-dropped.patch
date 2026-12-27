@@ -1,0 +1,13 @@
+diff --git a/backend/papers/views.py b/backend/papers/views.py
+index 111e3d9..42c76b8 100644
+--- a/backend/papers/views.py
++++ b/backend/papers/views.py
+@@ -74,7 +74,7 @@ def save_extract(request):
+             pdf_link=data.get('pdf_link', ''),
+             publication_link=data.get('publication_link', ''),
+             extract=data.get('extract', ''),
+-            page_number=data.get('page_number', ''),
++            page_number='',
+             additional_info=data.get('additional_info', '')
+         )
+         

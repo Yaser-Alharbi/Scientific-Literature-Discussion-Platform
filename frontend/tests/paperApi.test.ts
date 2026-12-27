@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { ApiError, createApiClient } from '../src/lib/apiClient.ts';
 import { createPaperApi } from '../src/lib/paperApi.ts';
+import type { ExtractFormData } from '../src/types/paper.ts';
 
 function setup(responder?: (url: string, init: RequestInit) => Response) {
   const calls: Array<{ method?: string; url: string; authorization: string | null; body: unknown }> = [];
@@ -67,4 +68,35 @@ test('search surfaces 429 as ApiError after one request', async () => {
     (err: unknown) => err instanceof ApiError && err.status === 429,
   );
   assert.equal(calls.length, 1);
+});
+
+test('extract methods hit the extract endpoints with the token', async () => {
+  // catches: wrong HTTP method, missing trailing slash, missing JSON body, or missing token
+  const extract: ExtractFormData = {
+    title: 'CRISPR',
+    authors: 'Jane Doe',
+    publication_info: 'Nature, 2024',
+    doi: '10.1000/1',
+    link: 'https://doi.org/10.1000/1',
+    pdf_link: '',
+    publication_link: '',
+    extract: 'Key finding',
+    page_number: '4',
+    additional_info: '',
+  };
+  const { papers, calls } = setup(() => new Response('[]'));
+  await papers.getExtracts();
+  await papers.saveExtract(extract);
+  await papers.deleteExtract(5);
+
+  assert.deepEqual(calls.map((c) => c.authorization), ['Bearer fresh', 'Bearer fresh', 'Bearer fresh']);
+  assert.deepEqual(
+    calls.map((c) => `${c.method} ${c.url}`),
+    [
+      'GET http://api.test/api/papers/extracts/',
+      'POST http://api.test/api/papers/extracts/save/',
+      'DELETE http://api.test/api/papers/extracts/5/',
+    ],
+  );
+  assert.equal(calls[1].body, JSON.stringify(extract));
 });

@@ -3,97 +3,42 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { api } from '@/lib/api';
 import { useAuthStore } from '@/store/authStore';
+import type { Extract } from '@/types/paper';
 import Link from 'next/link';
 
-interface Extract {
-  id: number | string;
-  title: string;
-  authors: string;
-  publication_info: string;
-  doi: string | null;
-  link: string;
-  pdf_link: string | null;
-  publication_link: string;
-  extract: string;
-  page_number: string;
-  additional_info: string;
-  created_at: string;
-}
-
 export default function ExtractsPage() {
-  const { token, isAuthenticated } = useAuthStore();
+  const { isAuthenticated } = useAuthStore();
   const [extracts, setExtracts] = useState<Extract[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
   useEffect(() => {
+    if (!isAuthenticated) return;
+    
     async function fetchExtracts() {
-      if (!isAuthenticated || !token) {
-        setError('You must be logged in to view your extracts');
-        setIsLoading(false);
-        return;
-      }
-      
       try {
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/papers/extracts/`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
-        
-        if (!response.ok) {
-          throw new Error('Failed to fetch extracts');
-        }
-        
-        const data = await response.json();
-        
-        let extractsData = [];
-        if (Array.isArray(data)) {
-          extractsData = data;
-        } else if (data.extracts && Array.isArray(data.extracts)) {
-          extractsData = data.extracts;
-        } else if (data.results && Array.isArray(data.results)) {
-          extractsData = data.results;
-        } else if (data.data && Array.isArray(data.data)) {
-          extractsData = data.data;
-        } else {
-          console.error('Could not find extracts in API response:', data);
-          extractsData = [];
-        }
-        
-
-        setExtracts(extractsData);
-        setIsLoading(false);
-      } catch (err: any) {
-        setError(err.message || 'An error occurred');
-        setIsLoading(false);
+        setExtracts(await api.getExtracts());
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'An error occurred');
       }
+      setIsLoading(false);
     }
     
     fetchExtracts();
-  }, [token, isAuthenticated]);
+  }, [isAuthenticated]);
   
-  const handleDelete = async (id: number | string) => {
+  const handleDelete = async (id: number) => {
     if (!confirm('Are you sure you want to delete this extract?')) {
       return;
     }
     
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/papers/extracts/${id}/`, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      
-      if (!response.ok) {
-        throw new Error('Failed to delete extract');
-      }
-      
-      setExtracts(extracts.filter(extract => extract.id !== id));
-    } catch (err: any) {
-      alert(err.message || 'Failed to delete extract');
+      await api.deleteExtract(id);
+      setExtracts(current => current.filter(extract => extract.id !== id));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to delete extract');
     }
   };
   

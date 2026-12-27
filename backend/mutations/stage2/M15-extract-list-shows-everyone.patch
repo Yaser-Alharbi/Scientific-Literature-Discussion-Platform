@@ -1,0 +1,13 @@
+diff --git a/backend/papers/views.py b/backend/papers/views.py
+index 111e3d9..d9345e6 100644
+--- a/backend/papers/views.py
++++ b/backend/papers/views.py
+@@ -91,7 +91,7 @@ def save_extract(request):
+ def get_user_extracts(request):
+     """Get all extracts for authenticated user"""
+     try:
+-        extracts = PaperExtract.objects.filter(user=request.user)
++        extracts = PaperExtract.objects.all()
+         
+         result = []
+         for extract in extracts:

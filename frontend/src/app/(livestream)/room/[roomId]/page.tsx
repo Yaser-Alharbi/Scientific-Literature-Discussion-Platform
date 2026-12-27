@@ -399,7 +399,7 @@ function ReferencesTab() {
   const [lastRefresh, setLastRefresh] = useState(Date.now());
   const extractsEndRef = useRef<HTMLDivElement>(null);
   const { currentUserRole } = useLivestreamStore();
-  const { fetchUserExtracts, userExtracts, loadingExtracts } = usePaperStore();
+  const { fetchUserExtracts, userExtracts, loadingExtracts, extractsError } = usePaperStore();
   const { 
     currentSharedExtract, 
     sharedExtracts, 
@@ -430,6 +430,7 @@ function ReferencesTab() {
   }, [sharedExtracts]);
   
   const handleOpenModal = async () => {
+    setSelectedExtract(null);
     await fetchUserExtracts();
     setShowModal(true);
   };
@@ -611,6 +612,10 @@ function ReferencesTab() {
             <div className="flex-grow overflow-y-auto">
               {loadingExtracts ? (
                 <div className="text-center text-gray-400 py-10">Loading extracts...</div>
+              ) : extractsError ? (
+                <div className="text-center text-gray-400 py-10">
+                  Could not load your extracts: {extractsError}
+                </div>
               ) : userExtracts.length === 0 ? (
                 <div className="text-center text-gray-400 py-10">
                   You don't have any saved extracts yet

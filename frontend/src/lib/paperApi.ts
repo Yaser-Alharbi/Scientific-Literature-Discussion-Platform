@@ -1,5 +1,5 @@
 import type { createApiClient } from './apiClient';
-import type { PaperResult } from '@/types/paper';
+import type { Extract, ExtractFormData, PaperResult } from '@/types/paper';
 
 const PAPERS = '/api/papers';
 
@@ -10,4 +10,12 @@ export const createPaperApi = (client: ReturnType<typeof createApiClient>) => ({
     );
     return results;
   },
+
+  getExtracts: () => client.request<Extract[]>(`${PAPERS}/extracts/`),
+
+  saveExtract: (extract: ExtractFormData) =>
+    client.request<{ id: number; message: string }>(`${PAPERS}/extracts/save/`, { method: 'POST', body: extract }),
+
+  deleteExtract: (id: number) =>
+    client.request<{ message: string }>(`${PAPERS}/extracts/${id}/`, { method: 'DELETE' }),
 });

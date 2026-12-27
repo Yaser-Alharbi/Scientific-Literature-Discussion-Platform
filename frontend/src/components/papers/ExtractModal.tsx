@@ -210,6 +210,7 @@ export default function ExtractModal() {
                 onChange={handleInputChange}
                 placeholder="Enter page number (numbers only)"
                 pattern="[0-9]*"
+                maxLength={20}
                 inputMode="numeric"
                 required
                 className="w-full p-3 bg-gray-700 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
@@ -263,7 +264,7 @@ export default function ExtractModal() {
             </button>
             <button
               type="submit"
-              disabled={saveExtractLoading || extractWordCount > MAX_EXTRACT_WORDS || additionalInfoWordCount > MAX_ADDITIONAL_INFO_WORDS || !extractFormData.page_number.trim()}
+              disabled={saveExtractLoading || saveExtractSuccess || extractWordCount > MAX_EXTRACT_WORDS || additionalInfoWordCount > MAX_ADDITIONAL_INFO_WORDS || !extractFormData.page_number.trim()}
               className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {saveExtractLoading ? 'Saving...' : 'Save Extract'}

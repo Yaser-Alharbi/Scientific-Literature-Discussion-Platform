@@ -19,19 +19,16 @@ interface PaperState {
   saveExtractSuccess: boolean;
   userExtracts: Extract[];
   loadingExtracts: boolean;
-  sharedExtract: Extract | null;
+  extractsError: string | null;
   
   // Actions
   setQuery: (query: string) => void;
   search: () => Promise<void>;
-  clearResults: () => void;
   openExtractModal: (paper: PaperResult) => void;
   closeExtractModal: () => void;
   updateExtractFormData: (data: Partial<ExtractFormData>) => void;
   saveExtract: () => Promise<void>;
-  fetchUserExtracts: () => Promise<Extract[]>;
-  shareExtract: (extractId: string, roomId: string) => Promise<boolean>;
-  setSharedExtract: (extract: Extract | null) => void;
+  fetchUserExtracts: () => Promise<void>;
 }
 
 export const usePaperStore = create<PaperState>()((set, get) => ({
@@ -59,7 +56,7 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
   saveExtractSuccess: false,
   userExtracts: [],
   loadingExtracts: false,
-  sharedExtract: null,
+  extractsError: null,
   
   setQuery: (query) => set({ query }),
   
@@ -109,12 +106,11 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
     }
   },
   
-  clearResults: () => set({ results: [], error: null }),
-  
   openExtractModal: (paper) => {
     set({ 
       extractModalOpen: true,
-      currentPaper: paper,
+      // a copy, so that saveExtract can tell this opening of the modal from any other
+      currentPaper: { ...paper },
       extractFormData: {
         title: paper.title,
         authors: paper.authors,
@@ -127,6 +123,7 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
         page_number: '',
         additional_info: ''
       },
+      saveExtractLoading: false,
       saveExtractSuccess: false,
       saveExtractError: null
     });
@@ -144,10 +141,10 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
   }),
   
   saveExtract: async () => {
-    const { extractFormData } = get();
-    const { token } = useAuthStore.getState();
+    const { extractFormData, currentPaper } = get();
+    const { isAuthenticated } = useAuthStore.getState();
     
-    if (!token) {
+    if (!isAuthenticated) {
       set({ saveExtractError: 'You must be logged in to save extracts' });
       return;
     }
@@ -159,20 +156,13 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
     
     set({ saveExtractLoading: true, saveExtractError: null, saveExtractSuccess: false });
     
+    // the modal may be closed, or opened for another paper, while the save runs
+    const isSameModal = () => get().currentPaper === currentPaper;
+    
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/papers/extracts/save/`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(extractFormData)
-      });
+      await api.saveExtract(extractFormData);
       
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to save extract');
-      }
+      if (!isSameModal()) return;
       
       set({ 
         saveExtractLoading: false,
@@ -182,99 +172,32 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
       
       // Close modal after a delay
       setTimeout(() => {
-        get().closeExtractModal();
+        if (isSameModal()) get().closeExtractModal();
       }, 2000);
       
-    } catch (err: any) {
+    } catch (err) {
+      if (!isSameModal()) return;
+      
       set({ 
         saveExtractLoading: false,
         saveExtractSuccess: false,
-        saveExtractError: err.message || 'Failed to save extract'
+        saveExtractError: err instanceof Error ? err.message : 'Failed to save extract'
       });
     }
   },
   
   fetchUserExtracts: async () => {
-    const { token } = useAuthStore.getState();
+    if (get().loadingExtracts) return;
     
-    if (!token) {
-      return [];
-    }
-    
-    set({ loadingExtracts: true });
+    set({ loadingExtracts: true, extractsError: null });
     
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/papers/extracts/`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch extracts');
-      }
-      
-      const data = await response.json();
-      
-      
-      // api might return extracts directly as an array rather than inside an 'extracts' property
-      let extractsData = [];
-      
-      if (Array.isArray(data)) {
-        // if the response is already an array, use it directly
-        extractsData = data;
-      } else if (data.extracts && Array.isArray(data.extracts)) {
-        // if the response has an 'extracts' property
-        extractsData = data.extracts;
-      } else if (data.results && Array.isArray(data.results)) {
-        // some APIs use 'results' for pagination
-        extractsData = data.results;
-      } else if (data.data && Array.isArray(data.data)) {
-        // some APIs nest data in a 'data' property
-        extractsData = data.data;
-      } else {
-        console.error('Could not find extracts in API response:', data);
-        extractsData = [];
-      }
-      
-      
-      set({ userExtracts: extractsData, loadingExtracts: false });
-      return extractsData;
+      set({ userExtracts: await api.getExtracts(), loadingExtracts: false });
     } catch (err) {
-      console.error('Error fetching extracts:', err);
-      set({ loadingExtracts: false });
-      return [];
-    }
-  },
-  
-  shareExtract: async (extractId, roomId) => {
-    const { token } = useAuthStore.getState();
-    
-    if (!token) {
-      return false;
-    }
-    
-    try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/papers/extracts/${extractId}/share/`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ room_id: roomId })
+      set({
+        loadingExtracts: false,
+        extractsError: err instanceof Error ? err.message : 'Failed to fetch extracts'
       });
-      
-      if (!response.ok) {
-        throw new Error('Failed to share extract');
-      }
-      
-      const data = await response.json();
-      return true;
-    } catch (err) {
-      console.error('Error sharing extract:', err);
-      return false;
     }
-  },
-  
-  setSharedExtract: (extract) => set({ sharedExtract: extract })
+  }
 }));

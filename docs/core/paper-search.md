@@ -21,7 +21,7 @@ Code: `backend/papers/services.py`, `search_papers` in `backend/papers/views.py`
 - Saved answers live in the server's memory. They are lost on a restart and not shared between server processes.
 - Uppercase `AND`, `OR` and `NOT` mean something to OpenAlex. Because case does not matter for saved answers, "cats NOT dogs" and "cats not dogs" share one answer.
 
-The backend, the rate limit and the search request have tests. The store and the results page do not, because the test runner cannot load the store or render components. The click-through below covers them.
+The backend, the rate limit and the search request have tests. The search part of the store has none yet, and the results page has none because the test runner cannot render components. The click-through below covers them.
 
 Measurements are in `docs/reports/stage-2-core.md`.
 

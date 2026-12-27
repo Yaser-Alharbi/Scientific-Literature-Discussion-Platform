@@ -17,8 +17,7 @@
     "typescript/no-explicit-any": 2
   },
   "src/app/(user-data)/extracts/page.tsx": {
-    "react/no-unescaped-entities": 1,
-    "typescript/no-explicit-any": 2
+    "react/no-unescaped-entities": 1
   },
   "src/app/(user-data)/profile/page.tsx": {
     "eslint/no-unused-vars": 1,
@@ -48,10 +47,6 @@
     "eslint/no-unused-vars": 1
   },
   "src/store/livestreamStore.ts": {
-    "typescript/no-explicit-any": 1
-  },
-  "src/store/paperStore.ts": {
-    "eslint/no-unused-vars": 1,
     "typescript/no-explicit-any": 1
   }
 }

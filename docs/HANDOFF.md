@@ -35,7 +35,7 @@ The ticked ones passed on 2026-12-27, on branch `s2-auth`. Setup and full steps 
 Optional: 13, logging in with the computer's clock 30 seconds behind.
 
 ## Running it
-Needs **Python 3.12** (3.13 cannot install the requirements) and **Node 22.12 or newer**. The README has the start commands.
+Needs **Python 3.12** (3.13 cannot install the requirements) and **Node 22.15 or newer**. The README has the start commands.
 
 Two files are not in git and must be kept or copied by hand: `backend/.env` and `frontend/.env.local`. `.env.example` lists the variables. The Firebase, LiveKit and SerpAPI keys were last confirmed working in October 2026.
 
