@@ -11,6 +11,7 @@ OPENALEX_FIELDS = (
 )
 RESULTS_PER_SEARCH = 20
 MAX_AUTHORS = 10
+TITLE_LENGTH = 500  # what PaperExtract.title holds
 SNIPPET_LENGTH = 300
 
 
@@ -51,7 +52,7 @@ def _to_paper(work):
     openalex_id = work['id'].rsplit('/', 1)[-1]
 
     return {
-        'title': work['display_name'] or 'Untitled',
+        'title': textwrap.shorten(work['display_name'] or 'Untitled', TITLE_LENGTH, placeholder='...'),
         'authors': _authors(work['authorships']),
         'publication_info': ', '.join(str(part) for part in (venue, work['publication_year']) if part),
         'link': location.get('landing_page_url') or doi_url or work['id'],

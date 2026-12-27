@@ -2,7 +2,6 @@
 import hashlib
 import logging
 import re
-import time
 
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -33,16 +32,12 @@ def search_papers(request):
         return Response({'results': papers})
     
     # rate limiting - allow only one request per 5 seconds per user
-    rate_key = f'paper_search_time_{request.user.id}'
-    last_request_time = cache.get(rate_key)
-    
-    if last_request_time and (time.time() - last_request_time) < 5:
+    # add() checks and takes the slot in one step, so two searches sent at once cannot both pass
+    rate_key = f'paper_search_slot_{request.user.id}'
+    if not cache.add(rate_key, True, 5):
         return Response({
             'error': 'Rate limit exceeded. Please wait a moment before trying again.'
         }, status=429)
-    
-    # recorded before the call, so two searches sent at once cannot both pass
-    cache.set(rate_key, time.time(), 300)
     
     try:
         papers = search_openalex(query)

@@ -8,7 +8,7 @@ Stage 2, PR `s2-paper-search`.
 | Every search used up the search service's allowance, also when somebody had just searched for the same thing. | fix | An answer is kept for 24 hours and shared by all users. Upper and lower case and extra spaces do not matter. A saved answer is not rate limited. |
 | A failed search used up the person's 5-second slot, so trying again was refused. | fix | A failed search gives the slot back. |
 | The search service's own errors went straight to the browser. Its "invalid key" looked like the person's login had failed. | fix | The API answers 502 with "Paper search is unavailable right now. Please try again later." |
-| A search had no time limit. | fix | It stops after 15 s. |
+| A search had no time limit. | fix | It stops when OpenAlex sends nothing for 15 s. |
 | After a 401 the page ran the search a second time with its own code. | fix | The page uses the shared client, which always sends a fresh token. |
 | Saved extracts had "[object Object]" as their authors. | fix | Authors arrive as text. Extracts saved earlier keep the wrong text. |
 
@@ -20,6 +20,8 @@ Code: `backend/papers/services.py`, `search_papers` in `backend/papers/views.py`
 - PDF links come from OpenAlex and some no longer work. Of 29 sampled, 19 returned a PDF to a script. Most of the others block scripts and may still open in a browser. One opened a "not found" page in a browser.
 - Saved answers live in the server's memory. They are lost on a restart and not shared between server processes.
 - Uppercase `AND`, `OR` and `NOT` mean something to OpenAlex. Because case does not matter for saved answers, "cats NOT dogs" and "cats not dogs" share one answer.
+
+The backend, the rate limit and the search request have tests. The store and the results page do not, because the test runner cannot load the store or render components. The click-through below covers them.
 
 Measurements are in `docs/reports/stage-2-core.md`.
 

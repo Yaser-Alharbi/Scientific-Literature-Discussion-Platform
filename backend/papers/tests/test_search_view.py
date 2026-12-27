@@ -4,6 +4,7 @@
 from unittest import mock
 
 import requests
+from django.core.cache import cache, caches
 from django.test import TestCase, override_settings
 
 from authentication.models import User
@@ -132,9 +133,6 @@ class SearchViewTests(FakedNetworkMixin, TestCase):
 
     def test_cached_answer_expires_after_24_hours(self):
         # catches: no lifetime, or one that is much shorter or longer than a day
-        self.enterContext(self.clock.installed(
-            'django.core.cache.backends.base', 'django.core.cache.backends.locmem',
-        ))
         self.http.queue(OPENALEX, self.empty_openalex_page(), self.empty_openalex_page())
         self.assertEqual(self.search().status_code, 200)
         self.clock.advance(23 * 60 * 60)
@@ -189,6 +187,29 @@ class SearchViewTests(FakedNetworkMixin, TestCase):
         self.assertEqual(concurrent_response.status_code, 429)
         self.assertEqual(concurrent_response.json(), {'error': RATE_LIMIT_MESSAGE})
         self.assertEqual(len(self.http.calls_to(OPENALEX)), 1)
+
+    def test_second_search_arriving_at_any_cache_read_does_not_pass_too(self):
+        # catches: the rate limit read and written in two steps, so a search in between also passes
+        backend = caches['default']
+        real_get = backend.get
+        for position in (1, 2, 3):
+            with self.subTest(after_cache_read=position):
+                cache.clear()
+                calls_before = len(self.http.calls)
+                self.http.queues[OPENALEX] = [self.empty_openalex_page(), self.empty_openalex_page()]
+                reads = 0
+
+                def get_then_search(*args, **kwargs):
+                    nonlocal reads
+                    value = real_get(*args, **kwargs)
+                    reads += 1
+                    if reads == position:
+                        self.search(query='query two')
+                    return value
+
+                with mock.patch.object(backend, 'get', new=get_then_search):
+                    self.search(query='query one')
+                self.assertEqual(len(self.http.calls) - calls_before, 1)
 
     def test_failed_search_releases_rate_limit_slot(self):
         # catches: a failed search leaving the user rate-limited on retry, or the failure being cached

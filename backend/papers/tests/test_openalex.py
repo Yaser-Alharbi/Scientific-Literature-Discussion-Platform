@@ -6,6 +6,7 @@ from django.test import TestCase, override_settings
 from testsupport.auth import fake_firebase
 from testsupport.fakes import make_response
 
+from papers.models import PaperExtract
 from papers.tests.base import OPENALEX, FakedNetworkMixin, fixture
 
 URL = '/api/papers/search/'
@@ -102,6 +103,18 @@ class OpenAlexFormatTests(FakedNetworkMixin, TestCase):
         )
         self.assertEqual(results[2]['authors'], '')
         self.assertEqual(results[3]['authors'], 'Jane Doe')
+
+    def test_long_title_is_cut_to_what_a_saved_extract_can_hold(self):
+        # catches: a title longer than PaperExtract.title, which PostgreSQL refuses to save
+        limit = PaperExtract._meta.get_field('title').max_length
+        fits, too_long = self.search_with_works([
+            make_work(display_name='x' * limit),
+            make_work(display_name='word ' * 200),
+        ])
+        self.assertEqual(fits['title'], 'x' * limit)
+        self.assertLessEqual(len(too_long['title']), limit)
+        self.assertTrue(too_long['title'].startswith('word word'))
+        self.assertTrue(too_long['title'].endswith('word...'))
 
     def test_publication_info_omits_missing_venue_or_year(self):
         # catches: stray commas or "None" when venue or publication_year is missing
