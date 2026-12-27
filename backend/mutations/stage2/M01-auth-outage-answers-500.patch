@@ -1,0 +1,13 @@
+diff --git a/backend/authentication/authentication.py b/backend/authentication/authentication.py
+index 1579dcf..ec61510 100644
+--- a/backend/authentication/authentication.py
++++ b/backend/authentication/authentication.py
+@@ -14,7 +14,7 @@ CLOCK_SKEW_SECONDS = 60
+ 
+ 
+ class SignInCheckUnavailable(exceptions.APIException):
+-    status_code = 503
++    status_code = 500
+     default_detail = 'Sign-in could not be checked. Please try again in a moment.'
+ 
+ 

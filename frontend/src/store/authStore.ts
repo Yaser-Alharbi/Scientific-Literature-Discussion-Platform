@@ -15,6 +15,7 @@ import {
 import { FirebaseError } from 'firebase/app';
 import { auth } from '@/lib/firebase';
 import { api } from '@/lib/api';
+import { ApiError } from '@/lib/apiClient';
 import type { ProfileUpdate, User } from '@/types/user';
 
 // Firebase errors carry a code such as 'auth/invalid-credential'; everything else is shown by its message.
@@ -95,7 +96,7 @@ export const useAuthStore = create<AuthStore>()(
             throw new Error('Failed to get authentication token');
           }
           
-          set({ token, isLoading: false });
+          set({ token });
           
           // fetch user profile
           await get().fetchProfile();
@@ -150,7 +151,7 @@ export const useAuthStore = create<AuthStore>()(
             throw new Error('Failed to get authentication token');
           }
           
-          set({ token, isLoading: false });
+          set({ token });
           
           // fetch user profile
           await get().fetchProfile();
@@ -202,7 +203,7 @@ export const useAuthStore = create<AuthStore>()(
           const token = await userCredential.user.getIdToken(true);
           
          
-          set({ token, isLoading: false });
+          set({ token });
           
           
           // a failure here is cleaned up by the catch below (Firebase sign-out, cleared state)
@@ -211,19 +212,12 @@ export const useAuthStore = create<AuthStore>()(
           const freshToken = await userCredential.user.getIdToken(true);
           set({ token: freshToken });
 
-          try {
-            await get().fetchProfile();
+          await get().fetchProfile();
 
-            const state = get();
-            if (!state.isAuthenticated || !state.user) {
-              throw new Error('Failed to complete Google registration');
-            }
-          } catch (profileError) {
-            console.warn("User registered but couldn't fetch profile:", profileError);
-            set({ isAuthenticated: true });
+          const state = get();
+          if (state.error || !state.isAuthenticated || !state.user) {
+            throw new Error(state.error || 'Failed to complete Google registration');
           }
-            
-          set({ isLoading: false });
         } catch (error) {
 
           try {
@@ -266,7 +260,7 @@ export const useAuthStore = create<AuthStore>()(
             throw registerError;
           }
           
-          set({ token, isLoading: false });
+          set({ token });
 
 
           const freshToken = await userCredential.user.getIdToken(true);
@@ -275,8 +269,8 @@ export const useAuthStore = create<AuthStore>()(
           await get().fetchProfile();
 
           const state = get();
-          if (!state.user || !state.isAuthenticated) {
-            throw new Error('Failed to complete registration');
+          if (state.error || !state.user || !state.isAuthenticated) {
+            throw new Error(state.error || 'Failed to complete registration');
           }
           
         } catch (error) {
@@ -329,9 +323,17 @@ export const useAuthStore = create<AuthStore>()(
           const user = await api.getProfile();
           set({ user, token: await firebaseUser.getIdToken(), isLoading: false, isAuthenticated: true });
         } catch (error) {
+          const message = messageOf(error, 'Failed to fetch profile');
+
+          // only a 401 means the login was refused; after any other error the person stays signed in
+          if (!(error instanceof ApiError && error.status === 401)) {
+            set({ isLoading: false, error: message });
+            return;
+          }
+
           set({
             isLoading: false,
-            error: messageOf(error, 'Failed to fetch profile'),
+            error: message,
             isAuthenticated: false,
             user: null,
             token: null
@@ -461,15 +463,13 @@ export const useAuthStore = create<AuthStore>()(
       syncAuthState: () => {
         const unsubscribe = auth.onAuthStateChanged(async (user) => {
           try {
-            const { isAuthenticated } = get();
+            const { isAuthenticated, isLoading } = get();
             
             if (user && !isAuthenticated) {
-              // user is signed in with Firebase but not in store
-              const token = await getAuthToken(true);
-              if (token) {
-                set({ token, isAuthenticated: true });
-                get().fetchProfile();
-              }
+              // user is signed in with Firebase but not in store.
+              // While a login or sign-up is running, that action loads the profile itself. Doing it here too
+              // would ask for a profile that does not exist yet, and the 401 would sign the new user out.
+              if (!isLoading) get().fetchProfile();
             } 
             else if (!user && isAuthenticated) {
               // user is signed out of Firebase but still in store

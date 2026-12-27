@@ -138,3 +138,5 @@ Findings outside the current stage go here, with the stage they belong to.
 - **Stage 2:** A guest who reloads the page comes back as a viewer, because `handle_participant_left` deletes their row. The host has to invite them again.
 - **Stage 2:** Only the host sees a guest's camera and screen. Viewers and other guests only hear them, because the filter in `MyVideoConference` shows them the host alone.
 - **Stage 3:** A token issued before a room closed can still open that room in LiveKit until it expires, 6 hours after it was issued. Give room tokens a short lifetime.
+- **Stage 4:** The sign-up form shows Firebase's raw text, such as "Firebase: Error (auth/email-already-in-use)." The login form already turns these codes into plain sentences.
+- **Stage 3:** The home page shows a person as signed in from data saved in the browser, without asking the server. Someone whose account was removed from the database looks signed in until they open a page that loads their profile.
