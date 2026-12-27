@@ -1,6 +1,7 @@
 import { auth } from '@/lib/firebase';
 import { config } from '@/lib/appConfig';
 import { createApiClient } from '@/lib/apiClient';
+import { createPaperApi } from '@/lib/paperApi';
 import { createRoomApi } from '@/lib/roomApi';
 import type { ProfileUpdate, RegisterPayload, User } from '@/types/user';
 
@@ -31,5 +32,6 @@ export const api = {
   // public: no token is sent, so a stale one cannot break the call
   getResearchInterests: () => client.request<string[]>('/api/research-interests', { auth: false }),
 
+  ...createPaperApi(client),
   ...createRoomApi(client),
 };

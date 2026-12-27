@@ -1,73 +1,9 @@
 // frontend/src/store/paperStore.ts
 import { create } from 'zustand';
+import { api } from '@/lib/api';
+import { ApiError } from '@/lib/apiClient';
 import { useAuthStore } from '@/store/authStore';
-
-interface PaperResult {
-  position: number;
-  title: string;
-  link: string;
-  snippet?: string;
-  doi?: string;
-  publication_info?: {
-    summary: string;
-    authors?: string[];
-    journal?: string;
-    year?: number;
-  };
-  resources?: {
-    title: string;
-    file_format: string;
-    link: string;
-  }[];
-  inline_links?: {
-    cited_by?: {
-      total: number;
-      link: string;
-    };
-    versions?: {
-      total: number;
-      link: string;
-    };
-    related_pages_link?: string;
-  };
-  unpaywall?: {
-    is_oa: boolean;
-    oa_status?: string;
-    oa_url?: string;
-    pdf_url?: string;
-    journal?: string;
-    year?: number;
-    publisher?: string;
-  };
-}
-
-interface ExtractFormData {
-  title: string;
-  authors: string;
-  publication_info: string;
-  doi?: string;
-  link: string;
-  pdf_link?: string;
-  publication_link?: string;
-  extract: string;
-  page_number: string;
-  additional_info: string;
-}
-
-interface Extract {
-  id: string;
-  title: string;
-  authors: string;
-  publication_info: string;
-  doi?: string;
-  link: string;
-  pdf_link?: string;
-  publication_link?: string;
-  extract: string;
-  page_number: string;
-  additional_info: string;
-  created_at: string;
-}
+import type { Extract, ExtractFormData, PaperResult } from '@/types/paper';
 
 interface PaperState {
   query: string;
@@ -129,7 +65,7 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
   
   search: async () => {
     const { query, cooldownActive } = get();
-    const { token } = useAuthStore.getState();
+    const { isAuthenticated } = useAuthStore.getState();
     
     if (cooldownActive) {
       return;
@@ -140,7 +76,7 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
       return;
     }
     
-    if (!token) {
+    if (!isAuthenticated) {
       set({ error: 'You must be logged in to search' });
       return;
     }
@@ -148,13 +84,9 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
     set({ isLoading: true, error: null });
     
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/papers/search?query=${encodeURIComponent(query)}`, {
-        headers: {
-          'Authorization': `Bearer ${token}`
-        }
-      });
-      
-      if (response.status === 429) {
+      set({ results: await api.search(query), isLoading: false });
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 429) {
         set({ 
           isLoading: false, 
           cooldownActive: true,
@@ -169,56 +101,9 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
         return;
       }
       
-      if (response.status === 401) {
-        // try to refresh the token
-        try {
-          await useAuthStore.getState().refreshToken();
-          const newToken = useAuthStore.getState().token;
-          
-          if (newToken) {
-            // retry with the new token
-            const retryResponse = await fetch(`${process.env.NEXT_PUBLIC_API_BASE_URL}/api/papers/search?query=${encodeURIComponent(query)}`, {
-              headers: {
-                'Authorization': `Bearer ${newToken}`
-              }
-            });
-            
-            if (!retryResponse.ok) {
-              throw new Error('Authentication failed. Please log in again.');
-            }
-            
-            const data = await retryResponse.json();
-            set({ 
-              results: data.organic_results || [], 
-              isLoading: false 
-            });
-            return;
-          }
-        } catch (refreshError) {
-          set({ 
-            isLoading: false, 
-            error: 'Your session has expired. Please log in again.',
-            results: []
-          });
-          return;
-        }
-      }
-      
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to search');
-      }
-      
-      const data = await response.json();
-      set({ 
-        results: data.organic_results || [], 
-        isLoading: false 
-      });
-      
-    } catch (err: any) {
       set({ 
         isLoading: false, 
-        error: err.message || 'An error occurred',
+        error: err instanceof Error ? err.message : 'An error occurred',
         results: []
       });
     }
@@ -227,36 +112,17 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
   clearResults: () => set({ results: [], error: null }),
   
   openExtractModal: (paper) => {
-    // Get PDF link
-    let pdfLink = '';
-    let publicationLink = paper.link || '';
-    
-    // Check for pdf in unpaywall first
-    if (paper.unpaywall?.pdf_url) {
-      pdfLink = paper.unpaywall.pdf_url;
-    } 
-    // Otherwise check for resources
-    else if (paper.resources && paper.resources.length > 0) {
-      pdfLink = paper.resources[0].link;
-    }
-    
-    // Prepare authors string
-    let authorsStr = '';
-    if (paper.publication_info?.authors && paper.publication_info.authors.length > 0) {
-      authorsStr = paper.publication_info.authors.join(', ');
-    }
-    
     set({ 
       extractModalOpen: true,
       currentPaper: paper,
       extractFormData: {
-        title: paper.title || '',
-        authors: authorsStr,
-        publication_info: paper.publication_info?.summary || '',
+        title: paper.title,
+        authors: paper.authors,
+        publication_info: paper.publication_info,
         doi: paper.doi || '',
-        link: paper.link || '',
-        pdf_link: pdfLink,
-        publication_link: publicationLink,
+        link: paper.link,
+        pdf_link: paper.pdf_link || '',
+        publication_link: paper.link,
         extract: '',
         page_number: '',
         additional_info: ''

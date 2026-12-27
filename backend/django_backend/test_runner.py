@@ -12,7 +12,7 @@ class NetworkAccessBlocked(BaseException):
     """Raised on any non-loopback network use during tests.
 
     A BaseException on purpose: production code wraps its third-party calls in
-    `except Exception` (enrichment loops, search_scholar, FirebaseAuthentication),
+    `except Exception` (search_papers, FirebaseAuthentication),
     which would swallow a normal exception and let a test pass with a stray real call.
     """
 
@@ -41,8 +41,8 @@ class NetworkBlockingRunner(DiscoverRunner):
     """Blocks every non-loopback connection while the test suite runs.
 
     DNS resolution is blocked as well as connect: offline, a stray lookup would
-    otherwise surface as requests.ConnectionError, which fetch_with_retry
-    treats as transient and turns into a silent None. Proxy variables are removed
+    otherwise surface as requests.ConnectionError, which search_papers turns
+    into an ordinary 500 answer. Proxy variables are removed
     too: a loopback proxy would let requests reach the internet through an allowed address.
     """
 

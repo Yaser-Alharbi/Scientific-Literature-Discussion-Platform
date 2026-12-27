@@ -1,5 +1,5 @@
 # backend/testsupport/fakes.py
-"""Fakes for the external boundaries: HTTP (SerpAPI, CrossRef, Unpaywall) and LiveKit."""
+"""Fakes for the external boundaries: HTTP (OpenAlex) and LiveKit."""
 
 import base64
 import hashlib
@@ -29,8 +29,8 @@ def make_response(status, json_body=None, raw=None):
 class FakeHTTP:
     """Replaces requests.get for the whole test, routing by host to queued responses.
 
-    papers.services and papers.views share one `requests` module, so this patches
-    requests.get exactly once. A queued exception instance is raised instead of returned.
+    Every module shares one `requests` module, so this patches requests.get
+    exactly once. A queued exception instance is raised instead of returned.
     """
 
     def __init__(self):

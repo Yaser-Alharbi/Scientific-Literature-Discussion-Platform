@@ -8,7 +8,7 @@ corrupt cache behaviour.
 from contextlib import contextmanager
 from unittest import mock
 
-# Non-zero: search_scholar tests `if last_request_time and ...`, so a clock at 0.0 would
+# Non-zero: search_papers tests `if last_request_time and ...`, so a clock at 0.0 would
 # silently turn the rate limit off.
 START = 1_700_000_000.0
 

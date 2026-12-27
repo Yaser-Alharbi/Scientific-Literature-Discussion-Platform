@@ -39,7 +39,7 @@ class FakeHTTPTests(SimpleTestCase):
                 requests.get('https://serpapi.com/search')
 
     def test_url_query_and_params_are_merged(self):
-        # catches: the recorder dropping either the URL query (CrossRef) or params= (SerpAPI)
+        # catches: the recorder dropping either the URL query or params=
         fake = FakeHTTP()
         fake.queue('example.org', make_response(200, {}))
         with fake.installed():

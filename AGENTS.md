@@ -1,7 +1,7 @@
 # Project Context
 
 Scientific Literature Discussion Platform: Next.js 14 frontend (`frontend/`) + Django/DRF backend (`backend/`).
-Firebase auth, LiveKit rooms, SerpAPI paper search (enriched via CrossRef/Unpaywall), PostgreSQL.
+Firebase auth, LiveKit rooms, OpenAlex paper search, PostgreSQL.
 
 ## Current goal
 Turn this old project into a live portfolio demo that impresses reviewers. **No new features.** Order: room security, core fixes, security checks, looks, deploy, demo.
@@ -20,7 +20,7 @@ Fix and clean up first; redesign a piece only when clearly better and approved b
 - AI assistants open the PRs. **Only the user reviews, approves and merges them.** Never merge a PR or turn on auto-merge.
 - Commits are authored by Yaser <yaser.e.alharbi@gmail.com>; AI assistants appear only as a `Co-Authored-By` trailer, never as sole author.
 - Write every commit message as a Conventional Commit, using the `/anthropic-skills:commit-msg` skill where available; its "no AI attribution" line doesn't apply to the `Co-Authored-By` trailer.
-- Never assume third-party credentials (Firebase, LiveKit, SerpAPI) still work; test them.
+- Never assume third-party credentials (Firebase, LiveKit, OpenAlex) still work; test them.
 - Don't upgrade frameworks or dependencies unless the stage explicitly says so.
 
 ## Environment setup
@@ -56,12 +56,11 @@ All available checks must pass and actually be run. Report which ones ran and na
 ## Architecture
 - Auth: Firebase ID token sent by frontend → verified in DRF by `FirebaseAuthentication` in `backend/authentication/authentication.py` (`auth.verify_id_token`).
 - LiveKit: room tokens issued by backend at `GET /api/livestream/rooms/<room_id>/token/` (`get_room_token` in `backend/livestream/views.py`); frontend never holds the API secret.
-- Paper search: SerpAPI called from `search_scholar` in `backend/papers/views.py`, enriched via CrossRef/Unpaywall in `backend/papers/services.py` (`enrich_results_with_doi`, `enrich_results_with_unpaywall`); SerpAPI results not cached yet (stage 2 adds this); CrossRef/Unpaywall lookups cached in Django's default per-process locmem cache.
+- Paper search: OpenAlex, called by `search_openalex` in `backend/papers/services.py` from `search_papers` in `backend/papers/views.py`. Answers are cached for 24 hours in Django's default per-process locmem cache.
 - Frontend never calls third-party APIs that need secret keys.
 
 ## Project risks
-- SerpAPI is paid and rate-limited: cache results, never call it in loops, always mock it in tests.
-- CrossRef/Unpaywall: send a contact email, respect rate limits.
+- The free OpenAlex key allows about 500 searches a day: cache results, never call it in loops, always mock it in tests.
 - Migrations: never edit applied migrations; destructive migrations need approval.
 - Config via env only; keep `.env.example` in sync with every new variable.
 
