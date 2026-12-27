@@ -17,6 +17,7 @@ Code: `backend/papers/services.py`, `search_papers` in `backend/papers/views.py`
 ## Good to know
 - `OPENALEX_API_KEY` is free and allows about 500 searches a day. Results are sorted by a second ranking step (`rerank`), which doubles the cost and puts the best matches first.
 - OpenAlex reads `*` and `?` as wildcards and refuses them, so the server replaces them with spaces.
+- PDF links come from OpenAlex and some no longer work. Of 29 sampled, 19 returned a PDF to a script. Most of the others block scripts and may still open in a browser. One opened a "not found" page in a browser.
 - Saved answers live in the server's memory. They are lost on a restart and not shared between server processes.
 - Uppercase `AND`, `OR` and `NOT` mean something to OpenAlex. Because case does not matter for saved answers, "cats NOT dogs" and "cats not dogs" share one answer.
 
