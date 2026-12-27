@@ -13,6 +13,11 @@ BEARER_PREFIX = 'Bearer '
 CLOCK_SKEW_SECONDS = 60
 
 
+class SignInCheckUnavailable(exceptions.APIException):
+    status_code = 503
+    default_detail = 'Sign-in could not be checked. Please try again in a moment.'
+
+
 def bearer_token(request):
     """The token of an `Authorization: Bearer <token>` header, or None when there is no such header."""
     header = request.META.get('HTTP_AUTHORIZATION', '')
@@ -22,13 +27,16 @@ def bearer_token(request):
 def verify_firebase_token(token):
     """Decoded claims of a Firebase ID token. Raises AuthenticationFailed when the token is invalid or expired.
 
-    Other errors (Firebase unreachable, certificates not fetchable) are server problems and propagate.
+    Raises SignInCheckUnavailable when Google's certificates cannot be fetched, because the token may be fine.
     """
     try:
         return auth.verify_id_token(token, clock_skew_seconds=CLOCK_SKEW_SECONDS)
     except (ValueError, auth.InvalidIdTokenError) as e:
         logger.warning('Rejected Firebase token: %s', e)
         raise exceptions.AuthenticationFailed('Invalid or expired Firebase token')
+    except auth.CertificateFetchError as e:
+        logger.error('Could not fetch the certificates that verify Firebase tokens: %s', e)
+        raise SignInCheckUnavailable()
 
 
 class FirebaseAuthentication(authentication.BaseAuthentication):

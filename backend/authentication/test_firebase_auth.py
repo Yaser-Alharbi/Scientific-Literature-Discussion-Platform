@@ -66,12 +66,25 @@ class FirebaseAuthenticationTests(FirebaseApiCase):
         response = self.call('get', '/api/user-profile', 'tok-gina')
         self.assertEqual(response.json(), {'error': 'User is authenticated with Firebase but not registered'})
 
-    def test_firebase_outage_is_not_reported_as_a_bad_token(self):
-        # catches: a blanket except turning a certificate fetch failure into a 401
+    def test_firebase_outage_returns_503_on_a_protected_view(self):
+        # catches: CertificateFetchError left unhandled as 500 or turned into a 401
         outage = auth.CertificateFetchError('cannot fetch certificates', cause=None)
         with fake_firebase({}, error=outage):
-            with self.assertRaises(auth.CertificateFetchError):
-                self.call('get', '/api/user-profile', 'tok-alice')
+            response = self.call('get', '/api/user-profile', 'tok-alice')
+        self.assertEqual(
+            (response.status_code, response.json()),
+            (503, {'error': 'Sign-in could not be checked. Please try again in a moment.'}),
+        )
+
+    def test_firebase_outage_returns_503_on_a_public_view(self):
+        # catches: a signed-in caller silently downgraded to anonymous during a Firebase outage
+        outage = auth.CertificateFetchError('cannot fetch certificates', cause=None)
+        with fake_firebase({}, error=outage):
+            response = self.call('get', '/api/livestream/rooms/', 'tok-alice')
+        self.assertEqual(
+            (response.status_code, response.json()),
+            (503, {'error': 'Sign-in could not be checked. Please try again in a moment.'}),
+        )
 
     def test_invalid_token_on_a_public_view_is_401(self):
         # catches: a signed-in user with a bad token silently treated as an anonymous visitor
