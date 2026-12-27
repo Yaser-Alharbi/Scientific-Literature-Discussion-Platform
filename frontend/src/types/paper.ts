@@ -24,14 +24,14 @@ export interface ExtractFormData {
 }
 
 export interface Extract {
-  id: string;
+  id: number;
   title: string;
   authors: string;
   publication_info: string;
-  doi?: string;
+  doi: string | null;
   link: string;
-  pdf_link?: string;
-  publication_link?: string;
+  pdf_link: string;
+  publication_link: string;
   extract: string;
   page_number: string;
   additional_info: string;
