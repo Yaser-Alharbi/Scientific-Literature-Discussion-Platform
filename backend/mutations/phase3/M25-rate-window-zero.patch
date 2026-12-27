@@ -1,10 +1,10 @@
 diff --git a/backend/papers/views.py b/backend/papers/views.py
-index 2aaa9cb..6b71536 100644
+index 2ea9edc..0cdc2fb 100644
 --- a/backend/papers/views.py
 +++ b/backend/papers/views.py
-@@ -24,7 +24,7 @@ def search_scholar(request):
-     cache_key = f'scholar_search_{user_id}'
-     last_request_time = cache.get(cache_key)
+@@ -36,7 +36,7 @@ def search_papers(request):
+     rate_key = f'paper_search_time_{request.user.id}'
+     last_request_time = cache.get(rate_key)
      
 -    if last_request_time and (time.time() - last_request_time) < 5:
 +    if last_request_time and (time.time() - last_request_time) < 0:

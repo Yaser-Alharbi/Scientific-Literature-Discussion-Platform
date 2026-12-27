@@ -1,0 +1,12 @@
+diff --git a/backend/papers/views.py b/backend/papers/views.py
+index 2ea9edc..b618d41 100644
+--- a/backend/papers/views.py
++++ b/backend/papers/views.py
+@@ -47,7 +47,6 @@ def search_papers(request):
+     try:
+         papers = search_openalex(query)
+     except OpenAlexError as e:
+-        cache.delete(rate_key)
+         logger.error('OpenAlex answered with status %s', e.status)
+         # never OpenAlex's own status: the frontend would read its 401 or 429 as ours
+         return Response({'error': 'Paper search is unavailable right now. Please try again later.'}, status=502)

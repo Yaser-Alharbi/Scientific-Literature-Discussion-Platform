@@ -1,13 +1,13 @@
 diff --git a/backend/papers/views.py b/backend/papers/views.py
-index 89b27ab..bfdb77b 100644
+index 2ea9edc..c20c6ad 100644
 --- a/backend/papers/views.py
 +++ b/backend/papers/views.py
-@@ -66,7 +66,7 @@ def search_scholar(request):
-     
+@@ -54,7 +54,7 @@ def search_papers(request):
      except Exception as e:
-         # the text of a failed request holds the full URL, including the API key, so only the type is logged
+         cache.delete(rate_key)
+         # the text of a failed request can hold request details, so only the type is logged
 -        logger.error('Paper search failed: %s', type(e).__name__)
 +        logger.error('Paper search failed: %s', e)
          return Response({'error': 'Paper search failed. Please try again.'}, status=500)
- 
- @api_view(['POST'])
+     
+     cache.set(results_key, papers, SEARCH_CACHE_SECONDS)

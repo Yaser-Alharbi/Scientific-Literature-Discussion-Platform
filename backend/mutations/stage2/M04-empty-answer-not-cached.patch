@@ -1,0 +1,13 @@
+diff --git a/backend/papers/views.py b/backend/papers/views.py
+index 2ea9edc..4200509 100644
+--- a/backend/papers/views.py
++++ b/backend/papers/views.py
+@@ -29,7 +29,7 @@ def search_papers(request):
+     # checked before the rate limit, which only protects the daily OpenAlex allowance
+     results_key = f'paper_search_{hashlib.sha256(normalized_query.encode()).hexdigest()}'
+     papers = cache.get(results_key)
+-    if papers is not None:
++    if papers:
+         return Response({'results': papers})
+     
+     # rate limiting - allow only one request per 5 seconds per user

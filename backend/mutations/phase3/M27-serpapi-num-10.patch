@@ -1,13 +1,13 @@
-diff --git a/backend/papers/views.py b/backend/papers/views.py
-index 2aaa9cb..0e91640 100644
---- a/backend/papers/views.py
-+++ b/backend/papers/views.py
-@@ -39,7 +39,7 @@ def search_scholar(request):
-             "engine": "google_scholar",
-             "q": query,
-             "api_key": settings.SERPAPI_KEY,
--            "num": 20  # number of results
-+            "num": 10  # number of results
-         }
-         
-         response = requests.get(api_url, params=params)
+diff --git a/backend/papers/services.py b/backend/papers/services.py
+index 46ef08f..94ee7c0 100644
+--- a/backend/papers/services.py
++++ b/backend/papers/services.py
+@@ -9,7 +9,7 @@ OPENALEX_FIELDS = (
+     'id,display_name,doi,publication_year,cited_by_count,'
+     'authorships,primary_location,best_oa_location,abstract_inverted_index'
+ )
+-RESULTS_PER_SEARCH = 20
++RESULTS_PER_SEARCH = 10
+ MAX_AUTHORS = 10
+ SNIPPET_LENGTH = 300
+ 

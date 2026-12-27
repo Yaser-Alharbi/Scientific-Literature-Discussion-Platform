@@ -1,0 +1,11 @@
+diff --git a/backend/papers/services.py b/backend/papers/services.py
+index 46ef08f..223af94 100644
+--- a/backend/papers/services.py
++++ b/backend/papers/services.py
+@@ -74,5 +74,5 @@ def _snippet(inverted_index):
+     """OpenAlex sends an abstract as {word: [positions]}."""
+     if not inverted_index:
+         return None
+-    words = sorted((position, word) for word, positions in inverted_index.items() for position in positions)
++    words = [(position, word) for word, positions in inverted_index.items() for position in positions]
+     return textwrap.shorten(' '.join(word for _, word in words), SNIPPET_LENGTH, placeholder='...')
