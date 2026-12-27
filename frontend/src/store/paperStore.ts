@@ -187,6 +187,8 @@ export const usePaperStore = create<PaperState>()((set, get) => ({
   },
   
   fetchUserExtracts: async () => {
+    if (get().loadingExtracts) return;
+    
     set({ loadingExtracts: true, extractsError: null });
     
     try {

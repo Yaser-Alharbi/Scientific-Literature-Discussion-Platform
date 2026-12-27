@@ -430,6 +430,7 @@ function ReferencesTab() {
   }, [sharedExtracts]);
   
   const handleOpenModal = async () => {
+    setSelectedExtract(null);
     await fetchUserExtracts();
     setShowModal(true);
   };

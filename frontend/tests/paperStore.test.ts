@@ -280,3 +280,23 @@ test('fetchUserExtracts stores the server error message in extractsError and cle
   assert.equal(usePaperStore.getState().extractsError, null);
   assert.deepEqual(usePaperStore.getState().userExtracts, [sampleExtract]);
 });
+
+test('asking for the extracts again while they load sends one request', async () => {
+  // catches: a second click in a room starting a second load, whose failure would hide the list that did load
+  useAuthStore.setState({ isAuthenticated: true, token: 'tok' });
+  const pending = deferred<Response>();
+  let calls = 0;
+  setFetchHandler(() => {
+    calls += 1;
+    return calls === 1 ? pending.promise : new Response(JSON.stringify({ error: 'Database unavailable' }), { status: 500 });
+  });
+
+  const first = usePaperStore.getState().fetchUserExtracts();
+  await usePaperStore.getState().fetchUserExtracts();
+  pending.resolve(new Response(JSON.stringify([sampleExtract])));
+  await first;
+
+  assert.equal(calls, 1);
+  assert.equal(usePaperStore.getState().extractsError, null);
+  assert.deepEqual(usePaperStore.getState().userExtracts, [sampleExtract]);
+});
