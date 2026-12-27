@@ -6,7 +6,7 @@ Written 26 December 2026, when work paused to move to T3. It says what is done, 
 A web app for finding papers, saving extracts and discussing them in live video rooms (Next.js 14, Django/DRF, Firebase auth, LiveKit, SerpAPI). The aim is to turn the old version into a live portfolio demo.
 
 - **Phases 1-3 are done:** cleanup, reorganising, and the test, lint and typecheck setup.
-- **Phase 4 is built:** login, signup, profile, the shared API client and consistent API errors. All automated checks passed, but they use a fake Firebase. Email accounts have been tested with real Firebase. **Google accounts and the password reset email have not**; see "Tests still to do".
+- **Phase 4 is built:** login, signup, profile, the shared API client and consistent API errors. All automated checks passed, but they use a fake Firebase. Email and Google accounts have been tested with real Firebase. **Setting a password on a Google account and the password reset email have not**; see "Tests still to do".
 - **The rest is in `docs/ROADMAP.md`:** six stages, starting with room security. The known problems that used to be listed here are now in the stage that fixes them.
 
 Do not deploy before stage 3 is finished.
@@ -17,8 +17,8 @@ Tests named `test_known_bug_*` pin known problems on purpose. When you fix the b
 The ticked ones passed on 2026-12-27, on branch `s2-auth`. Setup and full steps are under "Your click-through" in `docs/reports/phase-4.md`; the numbers match. All of them need the real `.env` files.
 
 **By hand (needs your Google account, inbox or Firebase console)**
-- [ ] 3. Sign up with Google
-- [ ] 4. Log in with Google, and try a Google account that is not registered
+- [x] 3. Sign up with Google
+- [x] 4. Log in with Google, and try a Google account that is not registered
 - [ ] 7. Set a password on a Google account, then log in with it
 - [ ] 8. Forgot password: set the reset link in the Firebase console, open the email, reset, log in
 
