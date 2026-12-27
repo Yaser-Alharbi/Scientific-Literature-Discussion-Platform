@@ -140,3 +140,4 @@ Findings outside the current stage go here, with the stage they belong to.
 - **Stage 3:** A token issued before a room closed can still open that room in LiveKit until it expires, 6 hours after it was issued. Give room tokens a short lifetime.
 - **Stage 4:** The sign-up form shows Firebase's raw text, such as "Firebase: Error (auth/email-already-in-use)." The login form already turns these codes into plain sentences.
 - **Stage 3:** The home page shows a person as signed in from data saved in the browser, without asking the server. Someone whose account was removed from the database looks signed in until they open a page that loads their profile.
+- **Stage 2:** `register` in `authStore.ts` calls `signOut(auth)` without `await`, unlike the other login actions, so an error there is not caught. Add `await` in `s2-finish`, which changes that function anyway.
