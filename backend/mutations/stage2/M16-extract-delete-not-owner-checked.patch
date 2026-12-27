@@ -1,0 +1,13 @@
+diff --git a/backend/papers/views.py b/backend/papers/views.py
+index 111e3d9..6d676cd 100644
+--- a/backend/papers/views.py
++++ b/backend/papers/views.py
+@@ -120,7 +120,7 @@ def get_user_extracts(request):
+ def delete_extract(request, extract_id):
+     """Delete a specific extract"""
+     try:
+-        extract = PaperExtract.objects.get(id=extract_id, user=request.user)
++        extract = PaperExtract.objects.get(id=extract_id)
+         extract.delete()
+         return Response({'message': 'Extract deleted successfully'})
+     except PaperExtract.DoesNotExist:
