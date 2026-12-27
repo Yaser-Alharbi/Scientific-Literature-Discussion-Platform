@@ -98,6 +98,8 @@ export default function SignupForm({ provider, email }: SignupFormProps) {
         
     } catch (err) {
       setIsSuccess(false);
+      // the effect above clears the store's error before it can show it, so show the caught one
+      setError(err instanceof Error ? err.message : 'Failed to register');
       console.error(err);
     }
   };
