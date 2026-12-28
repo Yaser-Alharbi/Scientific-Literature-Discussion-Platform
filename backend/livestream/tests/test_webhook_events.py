@@ -1,6 +1,10 @@
 # backend/livestream/tests/test_webhook_events.py
 """Characterization tests for the LiveKit webhook handlers, called directly with LiveKit faked."""
 
+from django.contrib import admin
+from testsupport.auth import fake_firebase
+
+from livestream.admin import RoomAdmin
 from livestream.models import Participant, Room
 from livestream.tests.base import LiveKitCase, make_user
 from livestream.webhook_events import (
@@ -10,13 +14,15 @@ from livestream.webhook_events import (
 )
 
 
-def event(room='room-1', identity=None, name=None, can_publish=False):
+def event(room='room-1', identity=None, name=None, can_publish=False, sid=None):
     # LiveKit leaves false values out of the JSON
     participant = {'permission': {'canSubscribe': True, **({'canPublish': True} if can_publish else {})}}
     if identity is not None:
         participant['identity'] = identity
     if name is not None:
         participant['name'] = name
+    if sid is not None:
+        participant['sid'] = sid
     return {'room': {'name': room}, 'participant': participant}
 
 
@@ -115,118 +121,156 @@ class ParticipantJoinedTests(LiveKitCase):
         handle_participant_joined({'room': {}, 'participant': {'identity': str(self.carol.id)}})
         self.assertEqual(Participant.objects.count(), 3)
 
-    def test_known_bug_anonymous_join_raises(self):
-        """Pins today's behavior; phase 7 (rooms) should make anonymous joins work.
-
-        User.id is an integer, so looking up 'anonymous-...' raises ValueError instead of
-        DoesNotExist, and the handler does not catch it.
-        """
-        with self.assertRaises(ValueError):
-            handle_participant_joined(event(identity='anonymous-1234'))
+    def test_anonymous_join_is_ignored_without_error(self):
+        # catches: non-numeric anonymous identity raising ValueError or creating a row
+        with self.assertNoLogs('livestream.webhook_events', level='WARNING'):
+            handle_participant_joined(event(identity='anonymous-1234', sid='PA_anon'))
         self.assertEqual(Participant.objects.count(), 3)
 
 
 class ParticipantLeftTests(LiveKitCase):
-    def test_non_host_leaving_removes_only_their_row(self):
-        # catches: M08 (host check inverted), a delete not scoped to the leaver
-        self.use_livekit(remaining=2)
-        handle_participant_left(event(identity=str(self.alice.id), name='alice'))
-        self.assertEqual(self.usernames_in(self.room), ['bob', 'host'])
-        self.assertTrue(self.room_is_active())
-        self.assertEqual(self.livekit.delete_requests, [])
+    def listed_user_ids(self, room_id='room-1'):
+        response = self.client.get(f'/api/livestream/rooms/{room_id}/participants/')
+        self.assertEqual(response.status_code, 200)
+        return sorted(p['userId'] for p in response.json()['participants'])
 
-    def test_host_leaving_by_identity_ends_the_room(self):
-        # catches: M08, M09 (livekit room not deleted), M10 (wrong room name sent to livekit)
-        self.use_livekit(remaining=0)
-        handle_participant_left(event(identity=str(self.host.id), name='Host Display'))
-        self.assertFalse(self.room_is_active())
-        self.assertEqual(self.usernames_in(self.room), [])
-        self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1'])
+    def listed_participant_count(self):
+        response = self.client.get('/api/livestream/rooms/')
+        self.assertEqual(response.status_code, 200)
+        room = next(r for r in response.json() if r['room_id'] == 'room-1')
+        return room['numParticipants']
 
-    def test_leaver_named_like_the_host_does_not_end_the_room(self):
-        # catches: people matched by name. Users choose their own name, so it proves nothing.
-        self.use_livekit(remaining=2)
-        handle_participant_left(event(identity=str(self.alice.id), name='host'))
-        self.assertTrue(self.room_is_active())
-        self.assertEqual(self.usernames_in(self.room), ['bob', 'host'])
-        self.assertEqual(self.livekit.delete_requests, [])
-
-    def test_host_without_a_row_and_without_a_name_does_not_end_the_room(self):
-        # catches: the identity branch ending the room even though no row was found
-        self.host_row.delete()
-        self.use_livekit(remaining=2)
-        handle_participant_left(event(identity=str(self.host.id)))
-        self.assertTrue(self.room_is_active())
-        self.assertEqual(self.usernames_in(self.room), ['alice', 'bob'])
-        self.assertEqual(self.livekit.delete_requests, [])
-
-    def test_empty_livekit_room_clears_stale_rows_and_ends_the_room(self):
-        # catches: M11 (threshold), M12 (room.save dropped), a missing delete_room on the empty-room path
-        self.use_livekit(remaining=0)
-        handle_participant_left(event(identity=str(self.alice.id), name='alice'))
-        self.assertFalse(self.room_is_active())
-        self.assertEqual(self.usernames_in(self.room), [])
-        self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1'])
-
-    def test_count_mismatch_with_participants_left_is_not_resynced(self):
-        # catches: M11 (mismatch treated as empty at remaining == 1)
-        self.use_livekit(remaining=1)
-        handle_participant_left(event(identity=str(self.alice.id), name='alice'))
-        self.assertEqual(self.usernames_in(self.room), ['bob', 'host'])
-        self.assertTrue(self.room_is_active())
-        self.assertEqual(self.livekit.delete_requests, [])
-
-    def test_livekit_delete_failure_keeps_database_changes_and_does_not_raise(self):
-        # catches: the delete_room error escaping the handler, or DB changes rolled back with it
-        self.use_livekit(remaining=0, delete_error=RuntimeError('livekit down'))
-        with self.assertLogs('livestream.webhook_events', level='ERROR'):
-            handle_participant_left(event(identity=str(self.host.id), name='Host Display'))
-        self.assertFalse(self.room_is_active())
-        self.assertEqual(self.usernames_in(self.room), [])
-        self.assertEqual(len(self.livekit.delete_requests), 1)
-
-    def test_livekit_list_failure_propagates_after_the_row_was_deleted(self):
-        # catches: the list_participants error being swallowed
-        self.use_livekit(list_error=RuntimeError('livekit down'))
-        with self.assertRaisesMessage(RuntimeError, 'livekit down'):
-            handle_participant_left(event(identity=str(self.alice.id), name='alice'))
-        self.assertEqual(self.usernames_in(self.room), ['bob', 'host'])
-
-    def test_unknown_room_makes_no_livekit_calls(self):
-        # catches: LiveKit being queried for a room we do not have
-        self.use_livekit(remaining=0)
-        with self.assertLogs('livestream.webhook_events', level='WARNING'):
-            handle_participant_left(event(room='no-such-room', identity=str(self.alice.id), name='alice'))
+    def assert_no_livekit_calls(self):
         self.assertEqual(self.livekit.list_requests, [])
         self.assertEqual(self.livekit.delete_requests, [])
-        self.assertEqual(self.usernames_in(self.room), ['alice', 'bob', 'host'])
+        self.assertEqual(self.livekit.update_requests, [])
 
-    def test_unknown_identity_removes_nobody(self):
-        # catches: the leaver looked up by name when the identity is unknown
-        self.use_livekit(remaining=3)
-        with self.assertLogs('livestream.webhook_events', level='WARNING'):
-            handle_participant_left(event(identity='999999', name='bob'))
-        self.assertEqual(self.usernames_in(self.room), ['alice', 'bob', 'host'])
+    def test_leaver_disappears_from_list_and_count_without_calling_livekit(self):
+        # catches: disconnected participant still counted or handler calling LiveKit on leave
+        self.use_livekit(remaining=2)
+        handle_participant_joined(event(identity=str(self.alice.id), sid='PA_alice'))
+        handle_participant_left(event(identity=str(self.alice.id), name='alice', sid='PA_alice'))
+        self.assertEqual(self.listed_user_ids(), sorted([self.bob.id, self.host.id]))
+        self.assertEqual(self.listed_participant_count(), 2)
+        self.assertEqual(RoomAdmin(Room, admin.site).participant_count(self.room), 2)
         self.assertTrue(self.room_is_active())
-        self.assertEqual(self.livekit.delete_requests, [])
+        self.assert_no_livekit_calls()
 
-    def test_known_bug_anonymous_participant_not_removed(self):
-        """Pins today's behavior; phase 7 (rooms) should remove anonymous participants.
+    def test_leaving_one_room_keeps_the_person_listed_in_another(self):
+        # catches: every row of the user marked as gone, not only the one in this room
+        other_room = Room.objects.create(room_id='room-2', name='room-2', host=self.bob)
+        Participant.objects.create(room=other_room, user=self.alice, role='viewer')
+        self.use_livekit(remaining=2)
+        handle_participant_left(event(identity=str(self.alice.id), sid='PA_alice'))
+        self.assertNotIn(self.alice.id, self.listed_user_ids())
+        self.assertEqual(self.listed_user_ids('room-2'), [self.alice.id])
+        self.assert_no_livekit_calls()
 
-        The integer id lookup raises ValueError, the broad except swallows it, and neither
-        the name branch nor the anonymous fallback runs, so the row stays.
-        """
-        anon = make_user('anonymous-1234')
-        Participant.objects.create(room=self.room, user=anon, role='viewer')
-        self.use_livekit(remaining=3)
-        with self.assertLogs('livestream.webhook_events', level='ERROR'):
-            handle_participant_left(event(identity='anonymous-1234', name='anonymous-1234'))
-        self.assertEqual(self.usernames_in(self.room), ['alice', 'anonymous-1234', 'bob', 'host'])
+    def test_guest_who_leaves_and_rejoins_keeps_guest_role_and_token(self):
+        # catches: leave deleting the row so a guest who reloads returns as a viewer
+        self.alice.firebase_uid = 'uid-alice'
+        self.alice.save()
+        self.alice_row.role = 'guest'
+        self.alice_row.save()
+        self.use_livekit(remaining=2)
+        handle_participant_joined(event(identity=str(self.alice.id), can_publish=True, sid='PA_g1'))
+        handle_participant_left(event(identity=str(self.alice.id), sid='PA_g1'))
+        self.assertNotIn(self.alice.id, self.listed_user_ids())
+        self.assert_no_livekit_calls()
 
-    def test_host_leaving_deletes_the_livekit_room_once(self):
-        # catches: the host path running again for a match by name
+        with fake_firebase({'tok-alice': 'uid-alice'}):
+            token_resp = self.client.get('/api/livestream/rooms/room-1/token/', HTTP_AUTHORIZATION='Bearer tok-alice')
+        self.assertEqual(token_resp.status_code, 200)
+        self.assertEqual(token_resp.json()['role'], 'guest')
+
+        handle_participant_joined(event(identity=str(self.alice.id), can_publish=True, sid='PA_g2'))
+        self.assertIn(self.alice.id, self.listed_user_ids())
+        self.assertEqual(Participant.objects.get(room=self.room, user=self.alice).role, 'guest')
+
+    def test_host_leaving_keeps_room_active_and_reload_restores_host(self):
+        # catches: host reload or disconnect closing the room or losing host role
+        self.host.firebase_uid = 'uid-host'
+        self.host.save()
         self.use_livekit(remaining=0)
-        handle_participant_left(event(identity=str(self.host.id), name='host'))
-        self.assertFalse(self.room_is_active())
-        self.assertEqual(self.usernames_in(self.room), [])
-        self.assertEqual([r.room for r in self.livekit.delete_requests], ['room-1'])
+        handle_participant_joined(event(identity=str(self.host.id), can_publish=True, sid='PA_h1'))
+        handle_participant_left(event(identity=str(self.host.id), name='Host Display', sid='PA_h1'))
+        self.assertTrue(self.room_is_active())
+        self.assertNotIn(self.host.id, self.listed_user_ids())
+        self.assert_no_livekit_calls()
+
+        with fake_firebase({'tok-host': 'uid-host'}):
+            token_resp = self.client.get('/api/livestream/rooms/room-1/token/', HTTP_AUTHORIZATION='Bearer tok-host')
+        self.assertEqual(token_resp.status_code, 200)
+        self.assertEqual(token_resp.json()['role'], 'host')
+
+        handle_participant_joined(event(identity=str(self.host.id), can_publish=True, sid='PA_h2'))
+        self.assertIn(self.host.id, self.listed_user_ids())
+        self.assertEqual(Participant.objects.get(room=self.room, user=self.host).role, 'host')
+
+    def test_last_person_leaving_keeps_room_active_until_room_finished(self):
+        # catches: leave handler closing the room instead of waiting for LiveKit room_finished
+        self.bob_row.delete()
+        self.host_row.delete()
+        self.use_livekit(remaining=0)
+        handle_participant_joined(event(identity=str(self.alice.id), sid='PA_last'))
+        handle_participant_left(event(identity=str(self.alice.id), sid='PA_last'))
+        self.assertTrue(self.room_is_active())
+        self.assertEqual(self.listed_user_ids(), [])
+        self.assertEqual(self.listed_participant_count(), 0)
+        self.assert_no_livekit_calls()
+
+    def test_second_tab_keeps_person_listed_until_new_sid_leaves(self):
+        # catches: a stale leave event from an earlier tab hiding an active second tab
+        self.use_livekit(remaining=3)
+        handle_participant_joined(event(identity=str(self.alice.id), sid='PA_tab1'))
+        handle_participant_joined(event(identity=str(self.alice.id), sid='PA_tab2'))
+        handle_participant_left(event(identity=str(self.alice.id), sid='PA_tab1'))
+        self.assertIn(self.alice.id, self.listed_user_ids())
+        self.assertEqual(self.listed_participant_count(), 3)
+
+        handle_participant_left(event(identity=str(self.alice.id), sid='PA_tab2'))
+        self.assertNotIn(self.alice.id, self.listed_user_ids())
+        self.assertEqual(self.listed_participant_count(), 2)
+        self.assert_no_livekit_calls()
+
+    def test_leaver_without_prior_joined_event_is_still_hidden(self):
+        # catches: leave ignored when the row has no recorded connection sid yet
+        self.use_livekit(remaining=2)
+        handle_participant_left(event(identity=str(self.alice.id), sid='PA_unseen'))
+        self.assertNotIn(self.alice.id, self.listed_user_ids())
+        self.assertEqual(self.listed_participant_count(), 2)
+        self.assert_no_livekit_calls()
+
+    def test_leaver_named_like_host_changes_nothing_for_host(self):
+        # catches: leaver matched by display name instead of identity
+        self.use_livekit(remaining=2)
+        handle_participant_left(event(identity=str(self.alice.id), name='host', sid='PA_a'))
+        self.assertTrue(self.room_is_active())
+        self.assertEqual(self.listed_user_ids(), sorted([self.bob.id, self.host.id]))
+        self.assert_no_livekit_calls()
+
+    def test_unknown_room_changes_nothing_and_makes_no_livekit_calls(self):
+        # catches: missing Room.DoesNotExist guard or LiveKit queried for an unknown room
+        self.use_livekit(remaining=0)
+        with self.assertLogs('livestream.webhook_events', level='WARNING'):
+            handle_participant_left(event(room='no-such-room', identity=str(self.alice.id), sid='PA_a'))
+        self.assertTrue(self.room_is_active())
+        self.assertEqual(self.listed_user_ids(), sorted([self.alice.id, self.bob.id, self.host.id]))
+        self.assert_no_livekit_calls()
+
+    def test_unknown_identity_changes_nothing_and_makes_no_livekit_calls(self):
+        # catches: unknown user identity falling back to name lookup or raising
+        self.use_livekit(remaining=3)
+        handle_participant_left(event(identity='999999', name='bob', sid='PA_x'))
+        self.assertTrue(self.room_is_active())
+        self.assertEqual(self.listed_user_ids(), sorted([self.alice.id, self.bob.id, self.host.id]))
+        self.assert_no_livekit_calls()
+
+    def test_anonymous_leave_is_ignored_without_error(self):
+        # catches: non-numeric anonymous identity raising or triggering LiveKit calls on leave
+        self.use_livekit(remaining=3)
+        with self.assertNoLogs('livestream.webhook_events', level='WARNING'):
+            handle_participant_left(event(identity='anonymous-1234', name='anonymous-1234', sid='PA_anon'))
+        self.assertTrue(self.room_is_active())
+        self.assertEqual(self.listed_user_ids(), sorted([self.alice.id, self.bob.id, self.host.id]))
+        self.assert_no_livekit_calls()

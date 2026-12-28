@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/webhook_events.py b/backend/livestream/webhook_events.py
+index ffb26a1..e374991 100644
+--- a/backend/livestream/webhook_events.py
++++ b/backend/livestream/webhook_events.py
+@@ -52,7 +52,7 @@ def handle_participant_joined(event_data):
+                 participant = room.join(user)
+                 participant.is_connected = True
+                 participant.livekit_sid = participant_info.get('sid', '')
+-                participant.save(update_fields=['is_connected', 'livekit_sid'])
++                participant.save(update_fields=['is_connected'])
+ 
+                 # A token keeps the permissions it was issued with, so it can be older than the last role change
+                 can_publish = participant_info.get('permission', {}).get('canPublish', False)

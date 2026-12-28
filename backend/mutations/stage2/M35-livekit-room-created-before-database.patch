@@ -1,0 +1,21 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 383f885..b24aa1b 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -235,6 +235,7 @@ def create_room(request):
+             async with get_livekit_client() as client:
+                 return await client.room.create_room(room_request)
+         
++        create_livekit_room()
+         with transaction.atomic():
+             # each user has one room, so opening a new one reuses the row of the last one
+             room, created = Room.objects.update_or_create(
+@@ -254,7 +255,7 @@ def create_room(request):
+             room.join(request.user)
+             
+             # last, so a database error creates nothing in LiveKit and a LiveKit error undoes the database
+-            create_livekit_room()
++            pass
+         
+         return Response({
+             'id': room.id,

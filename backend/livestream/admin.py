@@ -19,7 +19,7 @@ class RoomAdmin(admin.ModelAdmin):
     filter_horizontal = ('research_interests',)
     
     def participant_count(self, obj):
-        return obj.participants.count()
+        return obj.participants.filter(is_connected=True).count()
     participant_count.short_description = 'Participants'
     
     def research_interests_list(self, obj):
