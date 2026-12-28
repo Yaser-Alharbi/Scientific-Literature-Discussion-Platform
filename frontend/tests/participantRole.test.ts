@@ -31,5 +31,7 @@ test('isOnStage is true for the host and a publishing guest and false for a view
   assert.equal(isOnStage(person(false), '7'), true);
   assert.equal(isOnStage(person(true), '1'), true);
   assert.equal(isOnStage(person(false), '1'), false);
+  // the room list, which names the host, has not loaded yet
+  assert.equal(isOnStage(person(true), undefined), true);
   assert.equal(isOnStage(person(), undefined), false);
 });
