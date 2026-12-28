@@ -33,7 +33,9 @@ class RoomFinishedTests(LiveKitCase):
         Participant.objects.create(room=self.other_room, user=self.alice, role='viewer')
 
     def test_room_goes_inactive_and_only_its_participants_are_deleted(self):
-        # catches: M04 (participants kept), M05 (room stays active), a delete not scoped to the room
+        # catches: M04 (participants kept), M05 (room stays active), a delete not scoped to the room,
+        # the row of somebody who left earlier kept, which would carry their role into the next session
+        Participant.objects.filter(pk=self.alice_row.pk).update(is_connected=False)
         handle_room_finished(event())
         self.assertFalse(self.room_is_active())
         self.assertEqual(self.usernames_in(self.room), [])
@@ -182,6 +184,13 @@ class ParticipantLeftTests(LiveKitCase):
             token_resp = self.client.get('/api/livestream/rooms/room-1/token/', HTTP_AUTHORIZATION='Bearer tok-alice')
         self.assertEqual(token_resp.status_code, 200)
         self.assertEqual(token_resp.json()['role'], 'guest')
+
+        # the page asks for the role before LiveKit has reported the new connection
+        with fake_firebase({'tok-alice': 'uid-alice'}):
+            participants = self.client.get(
+                '/api/livestream/rooms/room-1/participants/', HTTP_AUTHORIZATION='Bearer tok-alice'
+            ).json()
+        self.assertEqual(participants['currentUserRole'], 'guest')
 
         handle_participant_joined(event(identity=str(self.alice.id), can_publish=True, sid='PA_g2'))
         self.assertIn(self.alice.id, self.listed_user_ids())

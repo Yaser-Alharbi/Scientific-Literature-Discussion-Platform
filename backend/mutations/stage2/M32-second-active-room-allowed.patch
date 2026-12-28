@@ -1,13 +1,13 @@
 diff --git a/backend/livestream/views.py b/backend/livestream/views.py
-index 383f885..fe9845b 100644
+index 3b58e14..71a11fb 100644
 --- a/backend/livestream/views.py
 +++ b/backend/livestream/views.py
-@@ -216,7 +216,7 @@ def create_room(request):
-     user_id = str(request.user.id)
-     
-     try:
--        if Room.objects.filter(room_id=user_id, is_active=True).exists():
-+        if False:
-             return Response({'error': 'You already have an active room'}, status=status.HTTP_400_BAD_REQUEST)
-         
-         room_request = CreateRoomRequest(
+@@ -237,7 +237,7 @@ def create_room(request):
+             _, created = Room.objects.get_or_create(room_id=user_id, defaults={'host': request.user, 'is_active': False})
+             # locked before the check, so the second of two requests sees the room the first one opened
+             room = Room.objects.select_for_update().get(room_id=user_id)
+-            if room.is_active:
++            if False:
+                 return Response({'error': 'You already have an active room'}, status=status.HTTP_400_BAD_REQUEST)
+             
+             room.name = name

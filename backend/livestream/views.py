@@ -216,9 +216,6 @@ def create_room(request):
     user_id = str(request.user.id)
     
     try:
-        if Room.objects.filter(room_id=user_id, is_active=True).exists():
-            return Response({'error': 'You already have an active room'}, status=status.HTTP_400_BAD_REQUEST)
-        
         room_request = CreateRoomRequest(
             name=user_id,
             empty_timeout=300,  # 5 minutes for the first person to join
@@ -237,16 +234,18 @@ def create_room(request):
         
         with transaction.atomic():
             # each user has one room, so opening a new one reuses the row of the last one
-            room, created = Room.objects.update_or_create(
-                room_id=user_id,
-                defaults={
-                    'name': name,
-                    'host': request.user,
-                    'is_active': True,
-                    'metadata': {'title': name, 'creatorId': user_id}
-                }
-            )
+            _, created = Room.objects.get_or_create(room_id=user_id, defaults={'host': request.user, 'is_active': False})
+            # locked before the check, so the second of two requests sees the room the first one opened
+            room = Room.objects.select_for_update().get(room_id=user_id)
+            if room.is_active:
+                return Response({'error': 'You already have an active room'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            room.name = name
+            room.is_active = True
+            room.metadata = {'title': name, 'creatorId': user_id}
+            room.save()
             room.shared_extracts.all().delete()
+            room.participants.all().delete()
             room.research_interests.set([
                 ResearchInterest.objects.get_or_create(name=interest_name)[0]
                 for interest_name in research_interests

@@ -284,7 +284,7 @@ class CreateRoomTests(FirebaseApiCase):
         room = Room.objects.create(room_id=str(self.alice.id), name='Old Session', host=self.alice, is_active=False)
         old_interest = ResearchInterest.objects.create(name='Old Topic')
         room.research_interests.add(old_interest)
-        SharedExtract.objects.create(room=room, shared_by=self.alice, title='Old Paper', extract='Old note')
+        SharedExtract.objects.create(room=room, shared_by=self.bob, title='Old Paper', extract='Old note')
         bobs_room = Room.objects.create(room_id=str(self.bob.id), name='Bobs room', host=self.bob)
         SharedExtract.objects.create(room=bobs_room, shared_by=self.bob, title='Bobs paper', extract='Note')
 
@@ -298,6 +298,17 @@ class CreateRoomTests(FirebaseApiCase):
         self.assertEqual(self.livekit.create_requests[0].departure_timeout, 60)
         self.assertEqual(list(SharedExtract.objects.values_list('title', flat=True)), ['Bobs paper'])
         self.assertEqual(list(room.research_interests.values_list('name', flat=True)), ['New Topic'])
+
+    def test_reopening_closed_room_starts_with_only_the_host(self):
+        # catches: rows a late join event added after the room closed, with last session's roles
+        room = Room.objects.create(room_id=str(self.alice.id), name='Old Session', host=self.alice, is_active=False)
+        Participant.objects.create(room=room, user=self.bob, role='guest')
+        Participant.objects.create(room=room, user=self.alice, role='host', is_connected=False)
+
+        self.assertEqual(self.create(name='New Session').status_code, 200)
+        self.assertEqual(
+            list(room.participants.values_list('user', 'role', 'is_connected')), [(self.alice.id, 'host', True)]
+        )
 
     def test_reopening_closed_room_with_empty_interests_clears_old_interests(self):
         # catches: falsy [] skipping research_interests.clear() on reopen
