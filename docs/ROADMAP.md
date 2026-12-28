@@ -45,6 +45,8 @@ Stages run in order. The branch and PR rules are in `AGENTS.md`. The groups insi
 Done when: only the host can delete a room or change roles, viewers cannot publish, fake webhooks are rejected, no public response contains an email address or key, and each of these has a test that failed first.
 
 ## 2. Core fixes
+From rooms on, all work happens on one branch, `stage-2-fixes`. Each PR goes from it into `stage-2-core`, instead of one new branch per PR.
+
 Work in this order. Each area starts with a short analysis in `docs/core/<area>.md` that marks each problem **fix** or **redesign**. The user approves redesigns before any code changes. It ends with the user clicking through the feature.
 
 **Auth**
@@ -134,11 +136,12 @@ Settled choices. Do not reopen them without the user.
 Findings outside the current stage go here, with the stage they belong to.
 - **Stage 3:** Python 3.13 cannot install `requirements.txt`, because `psycopg2-binary==2.9.9` has no build for it. Use 3.12 until dependencies are reviewed.
 - **Stage 3:** `requirements.txt` installs Selenium and debug-toolbar in production.
-- **Stage 2:** A host who reloads the page or opens the room in a second tab ends the room for everyone, because `handle_participant_left` treats any host disconnect as leaving. Stage 1 made this reachable: LiveKit webhooks were always rejected before, so the handler never ran. Fix it in the `handle_participant_left` rewrite.
-- **Stage 2:** A guest who reloads the page comes back as a viewer, because `handle_participant_left` deletes their row. The host has to invite them again.
-- **Stage 2:** Only the host sees a guest's camera and screen. Viewers and other guests only hear them, because the filter in `MyVideoConference` shows them the host alone.
 - **Stage 3:** A token issued before a room closed can still open that room in LiveKit until it expires, 6 hours after it was issued. Give room tokens a short lifetime.
 - **Stage 4:** The sign-up form shows Firebase's raw text, such as "Firebase: Error (auth/email-already-in-use)." The login form already turns these codes into plain sentences.
 - **Stage 3:** The home page shows a person as signed in from data saved in the browser, without asking the server. Someone whose account was removed from the database looks signed in until they open a page that loads their profile.
 - **Stage 2:** `register` in `authStore.ts` calls `signOut(auth)` without `await`, unlike the other login actions, so an error there is not caught. Add `await` in `s2-finish`, which changes that function anyway.
 - **Stage 3:** A paper whose DOI is over 100 characters, or whose link is over 1,000, cannot be saved as an extract on PostgreSQL. The person sees the database's own error text.
+- **Stage 3:** A host who clicks Leave and opens a new room before LiveKit's "room finished" report arrives has the new room closed by it. The report took under 0.1 s on a local server. It can be late when the backend is slow or LiveKit repeats it. Saving LiveKit's room id would catch it, but must also handle a room that LiveKit creates again by itself.
+- **Stage 3:** Two requests to open a room at the same moment are kept apart by a row lock, which SQLite ignores. Test it on PostgreSQL.
+- **Stage 3:** A reopened room keeps its first creation date, so the room list shows it below newer rooms.
+- **Stage 4:** A room card says "N total participant/s have joined this room", but the number is the people in the room at that moment.
