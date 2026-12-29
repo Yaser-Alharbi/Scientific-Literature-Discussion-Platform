@@ -70,11 +70,29 @@ Work in this order. Each area starts with a short analysis in `docs/core/<area>.
 - Reusing another room's name fails with a 500 after the LiveKit room is already created.
 - Split the 1,415-line room page into components. Do it here so stage 4 only changes the design.
 
+**Test users (next, before the room page is split)**
+Sign-in for local testing, so a check does not start with creating accounts and filling them in.
+- In development the login page lists test users. Clicking one signs in as that person, without a password.
+- A management command creates the users. Running it again puts them back to their starting data. It changes no other account.
+
+| Test user | Starts with |
+|---|---|
+| New | Only just signed up: no name, no profile details, no extracts |
+| Empty | A complete profile, but no extracts and no past room |
+| Full | A complete profile, many extracts and a closed room to reopen |
+| Awkward | Very long names and texts, and papers without authors, DOI or PDF |
+
+- The backend gives the browser a Firebase sign-in token for the chosen test user, so everything after that click is the normal login. It does this for the test users only.
+- It is off unless `DEV_LOGIN` is set in `backend/.env`. When it is off the address does not exist, and a production build of the frontend never shows the list.
+- For two people in one room, sign in as a second test user in a private window.
+- Changing a password, Google login and the reset email still need a real account.
+- Then the user does the click-throughs in `docs/core/` for paper search, extracts and rooms. The one for rooms has not been done yet.
+
 **Across all areas**
 - Move the remaining raw `fetch` calls to the shared client. Then remove the saved `token` and `refreshToken` from `authStore`, because the saved copy goes stale after an hour.
 - `authStore.syncAuthState` marks the user as signed in before the profile has loaded.
 
-Done when: login, search, extracts and rooms each work with the real services, no `test_known_bug_*` test is left, and first-search time has been measured again.
+Done when: the user has clicked through login, search, extracts and rooms with the real services, test users can sign in with one click, no `test_known_bug_*` test is left, and first-search time has been measured again.
 
 ## 3. Security checks and full verification
 Check everything as an attacker would, then as a user would. Nothing moves to Looks until this passes.
@@ -86,7 +104,7 @@ Check everything as an attacker would, then as a user would. Nothing moves to Lo
 - Input: length limits, unsafe links such as `javascript:` in extracts, and lists or text of the wrong type.
 - Errors: no response contains exception text, keys or other users' details.
 - Abuse: limits on search, room creation and anonymous joins, so nobody can use up the paid quotas.
-- Production settings: `DEBUG=True`, `ALLOWED_HOSTS=*`, old QMUL origins, insecure cookies, CSRF middleware turned off, password rules turned off, the default database password, and wildcard CORS with credentials in `next.config.js`.
+- Production settings: `DEBUG=True`, `ALLOWED_HOSTS=*`, old QMUL origins, insecure cookies, CSRF middleware turned off, password rules turned off, test user sign-in left on (`DEV_LOGIN`), the default database password, and wildcard CORS with credentials in `next.config.js`.
 - Dependencies and secrets: scan for known vulnerabilities and search the git history for keys. Upgrades are approved one at a time.
 
 **Everything works as intended**
@@ -114,7 +132,7 @@ Done when: every page has been checked in a browser at desktop and mobile widths
 Done when: login, search, extracts and a room all work on the live URL.
 
 ## 6. Demo
-- One-click demo login. The account is restricted: no password changes, and it cannot damage anything other visitors see.
+- One-click demo login. It can reuse the test user sign-in from stage 2. The account is restricted: no password changes, and it cannot damage anything other visitors see.
 - Papers, extracts and a room already in place, created by a management command.
 - A reviewer will be alone, so let them open a second tab as a viewer and promote it.
 - README: live link, screenshots, GIF, architecture diagram and setup steps, including that the build needs the `NEXT_PUBLIC_*` variables. Describe only what exists.
@@ -125,7 +143,7 @@ Done when: someone who has never seen the project can open the link and try ever
 ## Decisions
 Settled choices. Do not reopen them without the user.
 - Keep the stack: Django/DRF, Next.js 14, Firebase auth, LiveKit, OpenAlex, PostgreSQL in production. OpenAlex is the only paper search service, with no backup.
-- Keep the features: auth and profile, paper search, extracts, rooms. One-click demo login is the only addition.
+- Keep the features: auth and profile, paper search, extracts, rooms. The only additions are test users for local development (stage 2) and the one-click demo login (stage 6).
 - Fix first. Redesign only when clearly better and approved, building on the existing code.
 - Order: room security, core fixes, security checks, looks, deploy, demo.
 - Oxlint is the frontend linter, and checks run automatically on every PR.
