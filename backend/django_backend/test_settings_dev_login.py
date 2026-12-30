@@ -30,3 +30,11 @@ class DevLoginSettingTests(SimpleTestCase):
     def test_dev_login_is_on_when_set_to_1(self):
         # catches: DEV_LOGIN hardcoded to False or reading the wrong env var
         self.assertIs(self._reload_dev_login('1'), True)
+
+    def test_test_users_get_their_own_database(self):
+        # catches: test users written into the developer's own database, or that database no longer used without them
+        names = {}
+        for raw in ('1', None):
+            self._reload_dev_login(raw)
+            names[raw] = settings.DATABASES['default']['NAME'].name
+        self.assertEqual(names, {'1': 'dev.sqlite3', None: 'db.sqlite3'})

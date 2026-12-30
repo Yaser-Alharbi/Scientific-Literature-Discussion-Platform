@@ -25,7 +25,7 @@ Code: `create_room` in `backend/livestream/views.py`, `backend/livestream/webhoo
 The server and the rule for who is on camera have tests. The room page has none, because the test runner cannot render components. The click-through below covers it.
 
 ## Click-through
-Use one normal and one private window. Sign in as the test user Full in the first, who is the host, and as Empty in the second (see "Test users" in `docs/testing.md`). On the room list, clear the interest filter first: it starts with your own interests and hides rooms without any of them.
+Use two browsers, or one normal and one private window. Sign in as the test user Full in the first, who is the host, and as Empty in the second (see "Test users" in `docs/testing.md`). On the room list, clear the interest filter first: it starts with your own interests and hides rooms without any of them.
 
 1. Open a room and join it with the second account. Click "Invite to Guests", then turn on the guest's camera and share their screen. Both appear for everyone.
 2. Reload the guest's page. They are still a guest.

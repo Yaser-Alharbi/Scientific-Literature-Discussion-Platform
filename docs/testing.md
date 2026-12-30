@@ -55,7 +55,7 @@ For checking the app by hand. In local development the login page lists four tes
 | Full | A complete profile, 24 extracts, a closed room | The extracts page, hosting a room, reopening a room |
 | Awkward | Very long names and texts, papers with missing details | Pages that break on long or missing text |
 
-**On Windows, double-click `start-dev.cmd` in the project folder.** It installs what is missing, updates the database, puts the test users back to their starting data, starts both development servers and opens the login page. It needs conda, Node.js, and your keys in `backend/.env` and `frontend/.env.local` (see `.env.example`). To stop, close the Backend and Frontend windows.
+**On Windows, run `start-dev.cmd` in the project folder.** Double-click it, or type `.\start-dev.cmd` in a terminal. It installs what is missing, starts both development servers and opens the login page in a private Edge window, so earlier logins in your browser are not used. Every start is a clean one: the four test users are the only accounts, with their starting data. It needs conda, Node.js, and your keys in `backend/.env` and `frontend/.env.local` (see `.env.example`). To stop, close the Backend and Frontend windows.
 
 By hand, or on another system:
 1. Add the line `DEV_LOGIN=1` to `backend/.env`. Never do this on a server that other people can reach.
@@ -63,7 +63,8 @@ By hand, or on another system:
 3. Start the backend (`python manage.py runserver 8000`) and the frontend (`npm run dev` in `frontend/`), then open `http://localhost:3000/Login`.
 
 - **Reset.** Leave open rooms, run `python manage.py seed_test_users` again and reload open pages. This puts the test users back to the table above and changes no other account. The command deletes and recreates them, so extracts that somebody shared in a test user's room go with that room. That person's own saved extracts stay. A changed name stays in the menu until you open the profile page.
-- **Two people at once.** Use a normal window and a private one. Two tabs of one window share one login.
+- **Your own data.** With `DEV_LOGIN=1` the backend uses `backend/dev.sqlite3`. Your accounts in `backend/db.sqlite3` are not used or changed, and cannot log in until you turn it off.
+- **Two people at once.** Open the second person in another browser, or in a normal window next to the private one. Tabs and windows that are all private share one login.
 - **Real accounts.** Changing a password, Google login and the reset email still need one. For a test user, changing the password fails with "Current password is incorrect", because the account has none.
 - **Firebase.** The first sign-in of each test user creates an account without an email address in the Firebase project, four in total.
 

@@ -127,6 +127,9 @@ TEMPLATES = [
 WSGI_APPLICATION = 'django_backend.wsgi.application'
 
 
+# Lets anyone sign in as a test user without a password. For local development only
+DEV_LOGIN = os.getenv('DEV_LOGIN') == '1'
+
 # Database
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
@@ -148,7 +151,8 @@ else:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'db.sqlite3',
+            # test users have their own file, so they never mix with real accounts
+            'NAME': BASE_DIR / ('dev.sqlite3' if DEV_LOGIN else 'db.sqlite3'),
         }
     }
 
@@ -231,9 +235,6 @@ LIVEKIT_API_URL = os.getenv('LIVEKIT_API_URL')
 
 # OpenAlex settings. Search also works without a key, on a small daily allowance shared with other users
 OPENALEX_API_KEY = os.getenv('OPENALEX_API_KEY')
-
-# Lets anyone sign in as a test user without a password. For local development only
-DEV_LOGIN = os.getenv('DEV_LOGIN') == '1'
 
 
 TEST_RUNNER = 'django_backend.test_runner.NetworkBlockingRunner'

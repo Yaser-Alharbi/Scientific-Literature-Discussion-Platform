@@ -1,5 +1,6 @@
 @echo off
-rem Starts the app for testing by hand. The first run after a download also installs everything
+rem Starts the app for testing by hand, with only the four test users in it.
+rem The first run after a download also installs everything
 cd /d "%~dp0"
 
 netstat -an | findstr /r /c:":3000 .*LISTENING" /c:":8000 .*LISTENING" >nul && (
@@ -27,9 +28,11 @@ if not exist frontend\node_modules (
     popd
 )
 
-rem Turns the test users on for this run only, so backend\.env stays as it is
+rem Turns the test users on for this run only, so backend\.env stays as it is.
+rem With it on, Django uses dev.sqlite3 and never opens db.sqlite3. Deleting it gives a clean start
 set DEV_LOGIN=1
 cd backend
+if exist dev.sqlite3 del dev.sqlite3
 python manage.py migrate || (pause & exit /b 1)
 python manage.py seed_test_users || (pause & exit /b 1)
 
@@ -40,7 +43,8 @@ start "Frontend" cmd /k npm run dev
 echo Waiting for the servers...
 curl -s -o nul --retry 60 --retry-delay 1 --retry-connrefused http://localhost:8000/api/test-users
 curl -s -o nul --retry 60 --retry-delay 1 --retry-connrefused http://localhost:3000/Login
-start http://localhost:3000/Login
+rem A private window, so an earlier login in your browser is not used. Every Windows has Edge
+start msedge --inprivate http://localhost:3000/Login
 exit /b 0
 
 :no_keys
