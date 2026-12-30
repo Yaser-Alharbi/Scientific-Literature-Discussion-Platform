@@ -1,0 +1,12 @@
+diff --git a/backend/authentication/management/commands/seed_test_users.py b/backend/authentication/management/commands/seed_test_users.py
+index 68f4632..83b7a03 100644
+--- a/backend/authentication/management/commands/seed_test_users.py
++++ b/backend/authentication/management/commands/seed_test_users.py
+@@ -219,6 +219,7 @@ def create_full_user():
+             extracts.append({
+                 **details,
+                 'link': link,
++                'doi': link,
+                 'publication_link': link,
+                 'extract': note,
+                 'additional_info': 'My own summary, based on the abstract.',

@@ -1,0 +1,13 @@
+diff --git a/backend/authentication/management/commands/seed_test_users.py b/backend/authentication/management/commands/seed_test_users.py
+index 68f4632..89795f7 100644
+--- a/backend/authentication/management/commands/seed_test_users.py
++++ b/backend/authentication/management/commands/seed_test_users.py
+@@ -231,7 +231,7 @@ def create_full_user():
+         room_id=str(user.id),
+         name=name,
+         host=user,
+-        is_active=False,
++        is_active=True,
+         metadata={'title': name, 'creatorId': str(user.id)},
+     )
+     room.research_interests.set(user.research_interests.order_by('id')[:2])

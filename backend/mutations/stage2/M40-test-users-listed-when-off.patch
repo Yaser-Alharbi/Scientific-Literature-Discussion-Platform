@@ -1,0 +1,13 @@
+diff --git a/backend/authentication/dev_login.py b/backend/authentication/dev_login.py
+index dd75acc..52e69d7 100644
+--- a/backend/authentication/dev_login.py
++++ b/backend/authentication/dev_login.py
+@@ -26,8 +26,6 @@ TEST_USERS = [
+ @authentication_classes([])  # public: an old token must not turn this into a 401
+ @permission_classes([AllowAny])
+ def list_test_users(request):
+-    if not settings.DEV_LOGIN:
+-        raise Http404
+     seeded = set(User.objects.values_list('firebase_uid', flat=True))
+     return Response([test_user for test_user in TEST_USERS if test_user['uid'] in seeded])
+ 

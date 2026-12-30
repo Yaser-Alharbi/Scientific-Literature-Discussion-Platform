@@ -1,0 +1,13 @@
+diff --git a/backend/authentication/management/commands/seed_test_users.py b/backend/authentication/management/commands/seed_test_users.py
+index 68f4632..5c39131 100644
+--- a/backend/authentication/management/commands/seed_test_users.py
++++ b/backend/authentication/management/commands/seed_test_users.py
+@@ -228,7 +228,7 @@ def create_full_user():
+     # Closed the way LiveKit's "room finished" report leaves a room: no participants, everything else kept
+     name = 'Weekly paper discussion'
+     room = Room.objects.create(
+-        room_id=str(user.id),
++        room_id=user.firebase_uid,
+         name=name,
+         host=user,
+         is_active=False,

@@ -1,0 +1,12 @@
+diff --git a/backend/authentication/dev_login.py b/backend/authentication/dev_login.py
+index dd75acc..cde8082 100644
+--- a/backend/authentication/dev_login.py
++++ b/backend/authentication/dev_login.py
+@@ -40,6 +40,6 @@ def sign_in_test_user(request):
+         raise Http404
+     uid = request.data.get('uid')
+     # only the uids listed above, so nobody can sign in as a real person this way
+-    if uid not in [test_user['uid'] for test_user in TEST_USERS] or not User.objects.filter(firebase_uid=uid).exists():
++    if uid not in [test_user['uid'] for test_user in TEST_USERS]:
+         raise Http404
+     return Response({'token': auth.create_custom_token(uid)})
