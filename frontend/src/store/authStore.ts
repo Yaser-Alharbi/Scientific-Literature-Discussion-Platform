@@ -1,6 +1,6 @@
 'use client';
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
 import { 
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
@@ -534,6 +534,8 @@ export const useAuthStore = create<AuthStore>()(
 
     {
       name: 'auth-storage', 
+      // in development only for this tab, like the Firebase login in lib/firebase.ts
+      storage: createJSONStorage(() => (process.env.NODE_ENV === 'development' ? sessionStorage : localStorage)),
       partialize: (state) => ({ 
         token: state.token,
         isAuthenticated: state.isAuthenticated,

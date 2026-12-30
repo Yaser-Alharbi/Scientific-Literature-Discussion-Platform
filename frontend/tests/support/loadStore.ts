@@ -22,6 +22,7 @@ export type CustomTokenHandler = (
 interface FirebaseAuthHooks {
   signInWithCustomToken: CustomTokenHandler;
   signOut: (auth: unknown) => Promise<void>;
+  initializeAuth: (options: unknown) => void;
 }
 
 const globalWithHooks = globalThis as typeof globalThis & {
@@ -30,6 +31,7 @@ const globalWithHooks = globalThis as typeof globalThis & {
 
 const signInWithCustomTokenCalls: Array<{ auth: unknown; token: string }> = [];
 const signOutCalls: Array<{ auth: unknown }> = [];
+const initializeAuthCalls: unknown[] = [];
 
 const defaultSignInWithCustomToken: CustomTokenHandler = async () => ({
   user: { getIdToken: async () => 'fresh-firebase-token' },
@@ -45,11 +47,15 @@ globalWithHooks.__firebaseAuthHooks = {
   signOut: async (auth) => {
     signOutCalls.push({ auth });
   },
+  initializeAuth: (options) => {
+    initializeAuthCalls.push(options);
+  },
 };
 
 export const firebaseAuthFake = {
   signInWithCustomTokenCalls,
   signOutCalls,
+  initializeAuthCalls,
   setSignInWithCustomToken(handler: CustomTokenHandler): void {
     customTokenHandler = handler;
   },
@@ -87,6 +93,8 @@ const FAKES: Record<string, string> = {
   'firebase/app': dataModule('export const initializeApp = () => ({}); export class FirebaseError extends Error {}'),
   'firebase/auth': dataModule(
     'export const getAuth = () => ({ authStateReady: async () => {}, currentUser: { getIdToken: async () => "fresh-firebase-token" }, onAuthStateChanged: () => () => {} });' +
+      'export const initializeAuth = (app, options) => { globalThis.__firebaseAuthHooks.initializeAuth(options); return getAuth(); };' +
+      'export const browserSessionPersistence = "this tab only"; export const browserPopupRedirectResolver = "popups";' +
       AUTH_EXPORTS,
   ),
 };
@@ -154,4 +162,21 @@ export async function loadStores(): Promise<{
     import(new URL('lib/api.ts', srcUrl).href),
   ]);
   return { usePaperStore, useAuthStore, api };
+}
+
+/** Gives the process an empty localStorage and sessionStorage, like a browser. Call it before loadStores(). */
+export function installBrowserStorage(): { localStorage: Storage; sessionStorage: Storage } {
+  const fakeStorage = () => {
+    const items = new Map<string, string>();
+    return {
+      getItem: (key: string) => items.get(key) ?? null,
+      setItem: (key: string, value: string) => void items.set(key, value),
+      removeItem: (key: string) => void items.delete(key),
+    } as Storage;
+  };
+  const storages = { localStorage: fakeStorage(), sessionStorage: fakeStorage() };
+  for (const [name, value] of Object.entries(storages)) {
+    Object.defineProperty(globalThis, name, { value, configurable: true });
+  }
+  return storages;
 }
