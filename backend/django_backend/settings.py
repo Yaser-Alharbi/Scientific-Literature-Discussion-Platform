@@ -232,6 +232,9 @@ LIVEKIT_API_URL = os.getenv('LIVEKIT_API_URL')
 # OpenAlex settings. Search also works without a key, on a small daily allowance shared with other users
 OPENALEX_API_KEY = os.getenv('OPENALEX_API_KEY')
 
+# Lets anyone sign in as a test user without a password. For local development only
+DEV_LOGIN = os.getenv('DEV_LOGIN') == '1'
+
 
 TEST_RUNNER = 'django_backend.test_runner.NetworkBlockingRunner'
 

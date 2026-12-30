@@ -8,6 +8,7 @@ import {
   UserCredential,
   GoogleAuthProvider,
   signInWithPopup,
+  signInWithCustomToken,
   updatePassword,
   EmailAuthProvider,
   reauthenticateWithCredential
@@ -52,6 +53,7 @@ interface AuthState {
 //the available actions the store can perform
 interface AuthActions {
   login: (email: string, password: string) => Promise<void>;
+  loginAsTestUser: (uid: string) => Promise<void>;
   googleLogin: () => Promise<void>;
   registerGoogleUser: () => Promise<void>;
   register: (email: string, password: string, names?: { first_name?: string; last_name?: string }) => Promise<void>;
@@ -129,6 +131,34 @@ export const useAuthStore = create<AuthStore>()(
           });
           
           // re-throw to allow component to handle
+          throw error;
+        }
+      },
+
+      // Signs in as a test user without a password, for local development only
+      loginAsTestUser: async (uid: string) => {
+        try {
+          // while isLoading is set, the Firebase listener leaves loading the profile to this action
+          set({ isLoading: true, error: null });
+
+          const { token: customToken } = await api.getTestUserToken(uid);
+          const { user } = await signInWithCustomToken(auth, customToken);
+          set({ token: await user.getIdToken() });
+
+          await get().fetchProfile();
+          const { error, isAuthenticated } = get();
+          if (error || !isAuthenticated) {
+            await signOut(auth).catch((e) => console.error('Error signing out:', e));
+            throw new Error(error || 'Failed to authenticate with backend');
+          }
+        } catch (error) {
+          set({
+            isLoading: false,
+            error: messageOf(error, 'Failed to log in as a test user'),
+            isAuthenticated: false,
+            token: null,
+            user: null,
+          });
           throw error;
         }
       },
