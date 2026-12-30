@@ -1,0 +1,13 @@
+diff --git a/backend/django_backend/settings.py b/backend/django_backend/settings.py
+index a4884ba..bb30234 100644
+--- a/backend/django_backend/settings.py
++++ b/backend/django_backend/settings.py
+@@ -128,7 +128,7 @@ WSGI_APPLICATION = 'django_backend.wsgi.application'
+ 
+ 
+ # Lets anyone sign in as a test user without a password. For local development only
+-DEV_LOGIN = os.getenv('DEV_LOGIN') == '1'
++DEV_LOGIN = bool(os.getenv('DEV_LOGIN'))
+ 
+ # Database
+ # https://docs.djangoproject.com/en/5.1/ref/settings/#databases

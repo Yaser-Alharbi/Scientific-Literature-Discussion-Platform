@@ -1,0 +1,13 @@
+diff --git a/backend/authentication/management/commands/seed_test_users.py b/backend/authentication/management/commands/seed_test_users.py
+index 68f4632..7882231 100644
+--- a/backend/authentication/management/commands/seed_test_users.py
++++ b/backend/authentication/management/commands/seed_test_users.py
+@@ -271,7 +271,7 @@ class Command(BaseCommand):
+             raise CommandError('Test users are off. Set DEV_LOGIN=1 in backend/.env first.')
+ 
+         # also deletes their extracts, rooms and places in rooms
+-        User.objects.filter(firebase_uid__in=[test_user['uid'] for test_user in TEST_USERS]).delete()
++        User.objects.all().delete()
+ 
+         create_user('new')
+         create_user(

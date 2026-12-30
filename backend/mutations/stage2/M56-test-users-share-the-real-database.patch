@@ -1,0 +1,13 @@
+diff --git a/backend/django_backend/settings.py b/backend/django_backend/settings.py
+index a4884ba..ad17cc1 100644
+--- a/backend/django_backend/settings.py
++++ b/backend/django_backend/settings.py
+@@ -152,7 +152,7 @@ else:
+         'default': {
+             'ENGINE': 'django.db.backends.sqlite3',
+             # test users have their own file, so they never mix with real accounts
+-            'NAME': BASE_DIR / ('dev.sqlite3' if DEV_LOGIN else 'db.sqlite3'),
++            'NAME': BASE_DIR / 'db.sqlite3',
+         }
+     }
+ 

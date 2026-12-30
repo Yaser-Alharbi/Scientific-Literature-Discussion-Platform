@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect } from 'react';
 import { useAuthStore } from '@/store/authStore'; 
+import TestUsers from '@/components/authentication/TestUsers';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
@@ -148,6 +149,8 @@ export default function LoginForm() {
           Don't have an account? Sign up
         </Link>
       </div>
+
+      {process.env.NODE_ENV === 'development' && <TestUsers />}
     </div>
   );
 }

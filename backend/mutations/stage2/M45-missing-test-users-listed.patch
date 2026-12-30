@@ -1,0 +1,13 @@
+diff --git a/backend/authentication/dev_login.py b/backend/authentication/dev_login.py
+index dd75acc..c542ff7 100644
+--- a/backend/authentication/dev_login.py
++++ b/backend/authentication/dev_login.py
+@@ -29,7 +29,7 @@ def list_test_users(request):
+     if not settings.DEV_LOGIN:
+         raise Http404
+     seeded = set(User.objects.values_list('firebase_uid', flat=True))
+-    return Response([test_user for test_user in TEST_USERS if test_user['uid'] in seeded])
++    return Response([test_user for test_user in TEST_USERS])
+ 
+ 
+ @api_view(['POST'])

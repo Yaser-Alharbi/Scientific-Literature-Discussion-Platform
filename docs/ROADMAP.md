@@ -70,8 +70,8 @@ Work in this order. Each area starts with a short analysis in `docs/core/<area>.
 - Reusing another room's name fails with a 500 after the LiveKit room is already created.
 - Split the 1,415-line room page into components. Do it here so stage 4 only changes the design.
 
-**Test users (next, before the room page is split)**
-Sign-in for local testing, so a check does not start with creating accounts and filling them in.
+**Test users**
+Sign-in for local testing, so a check does not start with creating accounts and filling them in. How to use them is in `docs/testing.md`.
 - In development the login page lists test users. Clicking one signs in as that person, without a password.
 - A management command creates the users. Running it again puts them back to their starting data. It changes no other account.
 
@@ -83,7 +83,7 @@ Sign-in for local testing, so a check does not start with creating accounts and 
 | Awkward | Very long names and texts, and papers without authors, DOI or PDF |
 
 - The backend gives the browser a Firebase sign-in token for the chosen test user, so everything after that click is the normal login. It does this for the test users only.
-- It is off unless `DEV_LOGIN` is set in `backend/.env`. When it is off the address does not exist, and a production build of the frontend never shows the list.
+- It is off unless `DEV_LOGIN` is set in `backend/.env`. When it is off the server answers 404, and a production build of the frontend never shows the list.
 - For two people in one room, sign in as a second test user in a private window.
 - Changing a password, Google login and the reset email still need a real account.
 - Then the user does the click-throughs in `docs/core/` for paper search, extracts and rooms. The one for rooms has not been done yet.
@@ -158,6 +158,7 @@ Findings outside the current stage go here, with the stage they belong to.
 - **Stage 4:** The sign-up form shows Firebase's raw text, such as "Firebase: Error (auth/email-already-in-use)." The login form already turns these codes into plain sentences.
 - **Stage 3:** The home page shows a person as signed in from data saved in the browser, without asking the server. Someone whose account was removed from the database looks signed in until they open a page that loads their profile.
 - **Stage 2:** `register` in `authStore.ts` calls `signOut(auth)` without `await`, unlike the other login actions, so an error there is not caught. Add `await` in `s2-finish`, which changes that function anyway.
+- **Stage 3:** Logging out does not clear the search results in `paperStore`. The next person to log in in the same tab sees them until the page is reloaded.
 - **Stage 3:** A paper whose DOI is over 100 characters, or whose link is over 1,000, cannot be saved as an extract on PostgreSQL. The person sees the database's own error text.
 - **Stage 3:** A host who clicks Leave and opens a new room before LiveKit's "room finished" report arrives has the new room closed by it. The report took under 0.1 s on a local server. It can be late when the backend is slow or LiveKit repeats it. Saving LiveKit's room id would catch it, but must also handle a room that LiveKit creates again by itself.
 - **Stage 3:** Two requests to open a room at the same moment are kept apart by a row lock, which SQLite ignores. Test it on PostgreSQL.

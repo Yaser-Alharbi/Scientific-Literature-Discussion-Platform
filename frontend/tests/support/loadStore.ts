@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import * as nodeModule from 'node:module';
 import { fileURLToPath } from 'node:url';
 
+import type { api as Api } from '../../src/lib/api.ts';
 import type { useAuthStore as UseAuthStore } from '../../src/store/authStore.ts';
 import type { usePaperStore as UsePaperStore } from '../../src/store/paperStore.ts';
 
@@ -13,6 +14,51 @@ type RegisterHooks = (hooks: {
 }) => unknown;
 
 export type FetchHandler = (url: string, init?: RequestInit) => Response | Promise<Response>;
+export type CustomTokenHandler = (
+  auth: unknown,
+  token: string,
+) => Promise<{ user: { getIdToken: () => Promise<string> } }>;
+
+interface FirebaseAuthHooks {
+  signInWithCustomToken: CustomTokenHandler;
+  signOut: (auth: unknown) => Promise<void>;
+}
+
+const globalWithHooks = globalThis as typeof globalThis & {
+  __firebaseAuthHooks?: FirebaseAuthHooks;
+};
+
+const signInWithCustomTokenCalls: Array<{ auth: unknown; token: string }> = [];
+const signOutCalls: Array<{ auth: unknown }> = [];
+
+const defaultSignInWithCustomToken: CustomTokenHandler = async () => ({
+  user: { getIdToken: async () => 'fresh-firebase-token' },
+});
+
+let customTokenHandler: CustomTokenHandler = defaultSignInWithCustomToken;
+
+globalWithHooks.__firebaseAuthHooks = {
+  signInWithCustomToken: (auth, token) => {
+    signInWithCustomTokenCalls.push({ auth, token });
+    return customTokenHandler(auth, token);
+  },
+  signOut: async (auth) => {
+    signOutCalls.push({ auth });
+  },
+};
+
+export const firebaseAuthFake = {
+  signInWithCustomTokenCalls,
+  signOutCalls,
+  setSignInWithCustomToken(handler: CustomTokenHandler): void {
+    customTokenHandler = handler;
+  },
+  reset(): void {
+    signInWithCustomTokenCalls.length = 0;
+    signOutCalls.length = 0;
+    customTokenHandler = defaultSignInWithCustomToken;
+  },
+};
 
 const srcUrl = new URL('../../src/', import.meta.url).href;
 const dataModule = (code: string) => `data:text/javascript,${encodeURIComponent(code)}`;
@@ -21,6 +67,7 @@ const AUTH_EXPORTS = [
   'signInWithEmailAndPassword',
   'createUserWithEmailAndPassword',
   'signOut',
+  'signInWithCustomToken',
   'UserCredential',
   'GoogleAuthProvider',
   'signInWithPopup',
@@ -28,7 +75,12 @@ const AUTH_EXPORTS = [
   'EmailAuthProvider',
   'reauthenticateWithCredential',
 ]
-  .map((name) => `export const ${name} = undefined;`)
+  .map((name) => {
+    if (name === 'signInWithCustomToken' || name === 'signOut') {
+      return `export const ${name} = (...args) => globalThis.__firebaseAuthHooks.${name}(...args);`;
+    }
+    return `export const ${name} = undefined;`;
+  })
   .join('');
 
 const FAKES: Record<string, string> = {
@@ -93,11 +145,13 @@ export function setFetchHandler(handler: FetchHandler): void {
 export async function loadStores(): Promise<{
   usePaperStore: typeof UsePaperStore;
   useAuthStore: typeof UseAuthStore;
+  api: typeof Api;
 }> {
   installEnvironment();
-  const [{ usePaperStore }, { useAuthStore }] = await Promise.all([
+  const [{ usePaperStore }, { useAuthStore }, { api }] = await Promise.all([
     import(new URL('store/paperStore.ts', srcUrl).href),
     import(new URL('store/authStore.ts', srcUrl).href),
+    import(new URL('lib/api.ts', srcUrl).href),
   ]);
-  return { usePaperStore, useAuthStore };
+  return { usePaperStore, useAuthStore, api };
 }

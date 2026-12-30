@@ -1,0 +1,12 @@
+diff --git a/backend/authentication/dev_login.py b/backend/authentication/dev_login.py
+index dd75acc..815b610 100644
+--- a/backend/authentication/dev_login.py
++++ b/backend/authentication/dev_login.py
+@@ -33,7 +33,6 @@ def list_test_users(request):
+ 
+ 
+ @api_view(['POST'])
+-@authentication_classes([])
+ @permission_classes([AllowAny])
+ def sign_in_test_user(request):
+     if not settings.DEV_LOGIN:

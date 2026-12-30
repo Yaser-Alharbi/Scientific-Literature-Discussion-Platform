@@ -45,6 +45,30 @@ Backend (Python 3.12; 3.11 also works; 3.13 does not, see the parking lot), from
 - `python manage.py makemigrations --check --dry-run` must report no changes.
 - `python scripts/mutation_check.py` must report every patch killed. It runs the patches of every phase, not just the current one.
 
+### Test users
+For checking the app by hand. In local development the login page lists four test users, and one click signs in as that person without a password.
+
+| Test user | Starts with | Use it for |
+|---|---|---|
+| New | Nothing filled in | What a person sees right after signing up |
+| Empty | A complete profile, no extracts, no past room | Searching and saving the first extract, being the guest in a room |
+| Full | A complete profile, 24 extracts, a closed room | The extracts page, hosting a room, reopening a room |
+| Awkward | Very long names and texts, papers with missing details | Pages that break on long or missing text |
+
+Set them up once:
+1. Add the line `DEV_LOGIN=1` to `backend/.env`. Never do this on a server that other people can reach.
+2. From `backend/`, run `python manage.py migrate` and then `python manage.py seed_test_users`.
+
+Then run `npm run dev` in the main folder, with the Python environment active, and open `http://localhost:3000/Login`. It starts the backend and the frontend. Ctrl+C stops both.
+
+If the browser still shows an earlier login, log out once.
+
+- **Reset.** Leave open rooms, run `python manage.py seed_test_users` again and reload open pages. This puts the test users back to the table above and changes no other account. The command deletes and recreates them, so extracts that somebody shared in a test user's room go with that room. That person's own saved extracts stay. A changed name stays in the menu until you open the profile page.
+- **Your own data.** With `DEV_LOGIN=1` the backend uses `backend/dev.sqlite3`. Your accounts in `backend/db.sqlite3` are not used or changed, and cannot log in until you turn it off.
+- **Two people at once.** Use a normal window and a private one. Two tabs of one window share one login.
+- **Real accounts.** Changing a password, Google login and the reset email still need one. For a test user, changing the password fails with "Current password is incorrect", because the account has none.
+- **Firebase.** The first sign-in of each test user creates an account without an email address in the Firebase project, four in total.
+
 ### Running the Selenium suite
 End-to-end through the real frontend, backend and Firebase, so run it against your local setup, not in CI. It is ordered and stateful: test 01 signs up a new user and the later tests reuse it, so run the whole class, not single tests. It creates real Firebase users (`testuserNNNN@example.com`).
 1. Backend: `cd backend && python manage.py runserver 8000` (with `backend/.env` set).
