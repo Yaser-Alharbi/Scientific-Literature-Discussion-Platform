@@ -46,3 +46,5 @@ npm run dev
 ```
 
 See `.env.example` for required environment variables.
+
+To try the app without creating accounts, turn on the test users described in `docs/testing.md`.

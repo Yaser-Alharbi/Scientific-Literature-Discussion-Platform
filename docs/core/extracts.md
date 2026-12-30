@@ -25,6 +25,8 @@ Code: `frontend/src/store/paperStore.ts`, `frontend/src/lib/paperApi.ts`, `front
 The server routes, the requests and the store's save and load actions have tests. The save window, the extracts page and the room's list do not, because the test runner cannot render components. The click-through below covers them.
 
 ## Click-through
+Sign in as the test user Full (see "Test users" in `docs/testing.md`).
+
 1. Search for a paper, click "Save Extract", fill it in and save. Close the window with ✕ at once, open another paper and type something. The second window stays open and keeps your text.
 2. Open the extracts page and reload it. Your extracts are listed, newest first.
 3. Delete two extracts quickly, one after the other. Neither comes back.

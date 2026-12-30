@@ -26,6 +26,8 @@ The backend, the rate limit and the search request have tests. The search part o
 Measurements are in `docs/reports/stage-2-core.md`.
 
 ## Click-through
+Sign in as the test user Empty (see "Test users" in `docs/testing.md`).
+
 1. Log in, open Papers and search for "graph neural networks". Results appear within about 2 seconds.
 2. Search for the same words again. The results appear at once.
 3. Search for two different things within 5 seconds. The second search asks you to wait.
