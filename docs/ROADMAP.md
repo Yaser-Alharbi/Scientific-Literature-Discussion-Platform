@@ -84,7 +84,7 @@ Sign-in for local testing, so a check does not start with creating accounts and 
 
 - The backend gives the browser a Firebase sign-in token for the chosen test user, so everything after that click is the normal login. It does this for the test users only.
 - It is off unless `DEV_LOGIN` is set in `backend/.env`. When it is off the server answers 404, and a production build of the frontend never shows the list.
-- For two people in one room, sign in as a second test user in a private window.
+- In development a login lasts as long as its tab, so nobody is signed in from an earlier session. For two people in one room, use two tabs.
 - Changing a password, Google login and the reset email still need a real account.
 - Then the user does the click-throughs in `docs/core/` for paper search, extracts and rooms. The one for rooms has not been done yet.
 
@@ -163,4 +163,5 @@ Findings outside the current stage go here, with the stage they belong to.
 - **Stage 3:** A host who clicks Leave and opens a new room before LiveKit's "room finished" report arrives has the new room closed by it. The report took under 0.1 s on a local server. It can be late when the backend is slow or LiveKit repeats it. Saving LiveKit's room id would catch it, but must also handle a room that LiveKit creates again by itself.
 - **Stage 3:** Two requests to open a room at the same moment are kept apart by a row lock, which SQLite ignores. Test it on PostgreSQL.
 - **Stage 3:** A reopened room keeps its first creation date, so the room list shows it below newer rooms.
+- **Stage 4:** The home page shows logged-out people a 15 second countdown before it opens the login page.
 - **Stage 4:** A room card says "N total participant/s have joined this room", but the number is the people in the room at that moment.

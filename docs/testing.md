@@ -61,11 +61,10 @@ Set them up once:
 
 Then run `npm run dev` in the main folder, with the Python environment active, and open `http://localhost:3000/Login`. It starts the backend and the frontend. Ctrl+C stops both.
 
-If the browser still shows an earlier login, log out once.
-
 - **Reset.** Leave open rooms, run `python manage.py seed_test_users` again and reload open pages. This puts the test users back to the table above and changes no other account. The command deletes and recreates them, so extracts that somebody shared in a test user's room go with that room. That person's own saved extracts stay. A changed name stays in the menu until you open the profile page.
 - **Your own data.** With `DEV_LOGIN=1` the backend uses `backend/dev.sqlite3`. Your accounts in `backend/db.sqlite3` are not used or changed, and cannot log in until you turn it off.
-- **Two people at once.** Use a normal window and a private one. Two tabs of one window share one login.
+- **Logins.** With `npm run dev` a login lasts as long as its tab. A new tab starts logged out, and a reload keeps the login. In the production build people stay logged in, as usual.
+- **Two people at once.** Use two tabs, each with its own test user.
 - **Real accounts.** Changing a password, Google login and the reset email still need one. For a test user, changing the password fails with "Current password is incorrect", because the account has none.
 - **Firebase.** The first sign-in of each test user creates an account without an email address in the Firebase project, four in total.
 
