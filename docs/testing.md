@@ -55,7 +55,9 @@ For checking the app by hand. In local development the login page lists four tes
 | Full | A complete profile, 24 extracts, a closed room | The extracts page, hosting a room, reopening a room |
 | Awkward | Very long names and texts, papers with missing details | Pages that break on long or missing text |
 
-Set them up once:
+**On Windows, double-click `start-dev.cmd` in the project folder.** It installs what is missing, updates the database, puts the test users back to their starting data, starts both development servers and opens the login page. It needs conda, Node.js, and your keys in `backend/.env` and `frontend/.env.local` (see `.env.example`). To stop, close the Backend and Frontend windows.
+
+By hand, or on another system:
 1. Add the line `DEV_LOGIN=1` to `backend/.env`. Never do this on a server that other people can reach.
 2. From `backend/`, run `python manage.py migrate` and then `python manage.py seed_test_users`.
 3. Start the backend (`python manage.py runserver 8000`) and the frontend (`npm run dev` in `frontend/`), then open `http://localhost:3000/Login`.

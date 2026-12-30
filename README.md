@@ -47,4 +47,4 @@ npm run dev
 
 See `.env.example` for required environment variables.
 
-To try the app without creating accounts, turn on the test users described in `docs/testing.md`.
+To try the app without creating accounts, use the test users described in `docs/testing.md`. On Windows, `start-dev.cmd` sets them up and starts both servers.
