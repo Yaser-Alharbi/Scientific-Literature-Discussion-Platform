@@ -34,7 +34,6 @@ cd backend
 python -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py runserver 8000
 ```
 
 ### Frontend
@@ -42,8 +41,17 @@ python manage.py runserver 8000
 ```bash
 cd frontend
 npm install
+```
+
+### Start
+
+From the main folder, with the Python environment active:
+
+```bash
 npm run dev
 ```
+
+This starts the backend on port 8000 and the frontend on `http://localhost:3000`. Ctrl+C stops both.
 
 See `.env.example` for required environment variables.
 

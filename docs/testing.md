@@ -59,9 +59,7 @@ Set them up once:
 1. Add the line `DEV_LOGIN=1` to `backend/.env`. Never do this on a server that other people can reach.
 2. From `backend/`, run `python manage.py migrate` and then `python manage.py seed_test_users`.
 
-Then start the app as usual, each command in its own terminal, and open `http://localhost:3000/Login`:
-- `python manage.py runserver` in `backend/`
-- `npm run dev` in `frontend/`
+Then run `npm run dev` in the main folder, with the Python environment active, and open `http://localhost:3000/Login`. It starts the backend and the frontend. Ctrl+C stops both.
 
 If the browser still shows an earlier login, log out once.
 
