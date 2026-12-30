@@ -1,0 +1,12 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 383f885..7c07bc0 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -222,7 +222,6 @@ def create_room(request):
+         room_request = CreateRoomRequest(
+             name=user_id,
+             empty_timeout=300,  # 5 minutes for the first person to join
+-            departure_timeout=60,  # seconds the room stays open after the last person leaves
+             max_participants=100,
+             metadata=json.dumps({
+                 'creatorId': user_id,

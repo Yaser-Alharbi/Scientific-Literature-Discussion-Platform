@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/webhook_events.py b/backend/livestream/webhook_events.py
+index ffb26a1..f7f2051 100644
+--- a/backend/livestream/webhook_events.py
++++ b/backend/livestream/webhook_events.py
+@@ -9,7 +9,7 @@ logger = logging.getLogger(__name__)
+ 
+ def is_registered(identity):
+     """Registered users join with their user id. Anonymous viewers join as 'anonymous-...' and have no row."""
+-    return bool(identity) and identity.isdecimal()
++    return bool(identity)
+ 
+ 
+ def handle_room_finished(event_data):

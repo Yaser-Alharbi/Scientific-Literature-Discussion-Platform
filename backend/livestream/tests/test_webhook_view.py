@@ -125,41 +125,42 @@ class WebhookViewTests(LiveKitCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(Participant.objects.get(room=self.room, user=carol).role, 'viewer')
 
-    def test_participant_left_event_removes_the_participant(self):
-        # catches: M02 (dispatch swapped)
-        self.livekit.remaining = 2
+    def test_participant_left_event_hides_the_participant(self):
+        # catches: M02 (dispatch swapped), participant still listed after leave, or leave calling LiveKit
         response = self.post({
             'event': 'participant_left',
             'room': {'name': 'room-1'},
-            'participant': {'identity': str(self.alice.id), 'name': 'alice'},
+            'participant': {'identity': str(self.alice.id), 'name': 'alice', 'sid': 'PA_alice'},
         })
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.usernames_in(self.room), ['bob', 'host'])
+        listed = self.client.get('/api/livestream/rooms/room-1/participants/').json()['participants']
+        self.assertEqual(sorted(p['userId'] for p in listed), sorted([self.bob.id, self.host.id]))
         self.assertTrue(self.room_is_active())
+        self.assertEqual(self.livekit.list_requests, [])
 
     def test_handler_exception_returns_400_with_error(self):
         # catches: a handler failure turning into a 200 or an unhandled 500
-        self.livekit.list_error = RuntimeError('livekit down')
-        with self.assertLogs('livestream.views', level='ERROR'):
-            response = self.post({
-                'event': 'participant_left',
-                'room': {'name': 'room-1'},
-                'participant': {'identity': str(self.alice.id), 'name': 'alice'},
-            })
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(response.json(), {'error': 'livekit down'})
-
-    def test_known_bug_anonymous_join_returns_400(self):
-        """Pins today's behavior; phase 7 (rooms) should make anonymous joins work.
-
-        The handler raises ValueError on the non-numeric identity and the view reports it as a 400.
-        """
+        self.livekit.update_error = RuntimeError('livekit down')
         with self.assertLogs('livestream.views', level='ERROR'):
             response = self.post({
                 'event': 'participant_joined',
                 'room': {'name': 'room-1'},
-                'participant': {'identity': 'anonymous-1234', 'name': 'anonymous-1234'},
+                'participant': {
+                    'identity': str(self.alice.id),
+                    'name': 'alice',
+                    'sid': 'PA_alice',
+                    'permission': {'canSubscribe': True, 'canPublish': True},
+                },
             })
         self.assertEqual(response.status_code, 400)
-        self.assertIn('anonymous-1234', response.json()['error'])
+        self.assertEqual(response.json(), {'error': 'livekit down'})
+
+    def test_anonymous_join_returns_200_and_adds_no_row(self):
+        # catches: anonymous viewer join failing with 400 or creating a participant row
+        response = self.post({
+            'event': 'participant_joined',
+            'room': {'name': 'room-1'},
+            'participant': {'identity': 'anonymous-1234', 'name': 'anonymous-1234', 'sid': 'PA_anon'},
+        })
+        self.assertEqual(response.status_code, 200)
         self.assertEqual(Participant.objects.count(), 3)

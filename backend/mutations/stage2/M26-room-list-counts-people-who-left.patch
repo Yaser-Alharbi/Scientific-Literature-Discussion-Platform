@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 383f885..5e176be 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -33,7 +33,7 @@ def room_list(request):
+     room_data = []
+     for room in rooms:
+         # Count participants
+-        participant_count = Participant.objects.filter(room=room, is_connected=True).count()
++        participant_count = Participant.objects.filter(room=room).count()
+         
+         # Get research interests
+         research_interests = [interest.name for interest in room.research_interests.all()]

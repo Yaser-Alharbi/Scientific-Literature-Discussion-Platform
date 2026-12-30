@@ -1,13 +1,12 @@
 diff --git a/backend/livestream/webhook_events.py b/backend/livestream/webhook_events.py
-index f25da8d..ac1ea6b 100644
+index ffb26a1..20b85dd 100644
 --- a/backend/livestream/webhook_events.py
 +++ b/backend/livestream/webhook_events.py
-@@ -80,7 +80,7 @@ def handle_participant_left(event_data):
-                     # First try to find by identity (user id)
-                     if participant_identity:
-                         try:
--                            user = User.objects.get(id=participant_identity)
-+                            user = User.objects.filter(username=participant_info.get('name')).first() or User.objects.get(id=participant_identity)
-                             participant_found = Participant.objects.filter(room=room, user=user).exists()
-                             if participant_found:
-                                 Participant.objects.filter(room=room, user=user).delete()
+@@ -83,6 +83,6 @@ def handle_participant_left(event_data):
+ 
+     # A reload or a second tab is a new connection, and the old one can be reported as left after it has joined
+     room.participants.filter(
+-        user_id=participant_identity,
++        user__username=participant_info.get('name'),
+         livekit_sid__in=['', participant_info.get('sid', '')],
+     ).update(is_connected=False)

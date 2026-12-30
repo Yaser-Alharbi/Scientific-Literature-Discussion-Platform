@@ -14,7 +14,9 @@ from livekit.api import AccessToken, VideoGrants
 from livekit.api.room_service import CreateRoomRequest, DeleteRoomRequest
 from .models import Room, Participant, SharedExtract
 from django.utils import timezone
+from django.db import transaction
 from django.db.models import Q
+from authentication.models import ResearchInterest
 from papers.models import PaperExtract
 
 logger = logging.getLogger(__name__)
@@ -31,7 +33,7 @@ def room_list(request):
     room_data = []
     for room in rooms:
         # Count participants
-        participant_count = Participant.objects.filter(room=room).count()
+        participant_count = Participant.objects.filter(room=room, is_connected=True).count()
         
         # Get research interests
         research_interests = [interest.name for interest in room.research_interests.all()]
@@ -76,7 +78,7 @@ def room_participants(request, room_id):
     """Get participants for a specific room with their roles"""
     try:
         room = Room.objects.get(room_id=room_id)
-        participants = Participant.objects.filter(room=room)
+        participants = Participant.objects.filter(room=room, is_connected=True)
         
         # Get current user if authenticated
         user = request.user
@@ -203,7 +205,7 @@ def delete_room(request, room_id):
 def create_room(request):
     """Create a new LiveKit room with user as host"""
     name = request.data.get('name', '')
-    research_interests = request.data.get('research_interests', [])
+    research_interests = request.data.get('research_interests') or []
     
     if not name:
         return Response({'error': 'Room name is required'}, status=status.HTTP_400_BAD_REQUEST)
@@ -212,48 +214,12 @@ def create_room(request):
         return Response({'error': 'Authentication required'}, status=status.HTTP_401_UNAUTHORIZED)
     
     user_id = str(request.user.id)
-    room_id = user_id
     
-    
-    # Create the LiveKit room via API
     try:
-        # check if a room with this ID already exists for this user
-        try:
-            existing_room = Room.objects.get(room_id=room_id)
-            # if room exists but is not active, reactivate it
-            if not existing_room.is_active:
-                existing_room.is_active = True
-                existing_room.name = name
-                existing_room.save()
-                
-                # update research interests
-                if research_interests:
-                    existing_room.research_interests.clear()
-                    from authentication.models import ResearchInterest
-                    for interest_name in research_interests:
-                        interest, _ = ResearchInterest.objects.get_or_create(name=interest_name)
-                        existing_room.research_interests.add(interest)
-                
-                # get research interests for response
-                interests = [interest.name for interest in existing_room.research_interests.all()]
-                
-                return Response({
-                    'id': existing_room.id,
-                    'name': existing_room.name,
-                    'room_id': existing_room.room_id,
-                    'created_at': existing_room.created_at,
-                    'research_interests': interests
-                }, status=status.HTTP_200_OK)
-            else:
-                return Response({'error': 'You already have an active room'}, status=status.HTTP_400_BAD_REQUEST)
-        except Room.DoesNotExist:
-            # room doesn't exist, continue with creation
-            pass
-        
-        # Create room in LiveKit - using CreateRoomRequest directly instead of api.proto_room
         room_request = CreateRoomRequest(
-            name=room_id,
-            empty_timeout=300,  # 5 minutes
+            name=user_id,
+            empty_timeout=300,  # 5 minutes for the first person to join
+            departure_timeout=60,  # seconds the room stays open after the last person leaves
             max_participants=100,
             metadata=json.dumps({
                 'creatorId': user_id,
@@ -261,51 +227,42 @@ def create_room(request):
             })
         )
         
-        # Create a LiveKit client and run the async operation synchronously
         @sync_livekit
         async def create_livekit_room():
             async with get_livekit_client() as client:
                 return await client.room.create_room(room_request)
         
-        create_livekit_room()
-        
-        # create room in database
-        room = Room.objects.create(
-            name=name,
-            room_id=user_id,
-            host=request.user,
-            metadata={
-                'title': name,
-                'creatorId': user_id
-            }
-        )
-        
-        # add research interests if provided
-        if research_interests:
-            from authentication.models import ResearchInterest
-            for interest_name in research_interests:
-                interest, _ = ResearchInterest.objects.get_or_create(name=interest_name)
-                room.research_interests.add(interest)
-        
-        # create participant entry for the host
-        Participant.objects.create(
-            room=room,
-            user=request.user,
-            role='host'
-        )
-        
-        
-        # get research interests for response
-        interests = [interest.name for interest in room.research_interests.all()]
+        with transaction.atomic():
+            # each user has one room, so opening a new one reuses the row of the last one
+            _, created = Room.objects.get_or_create(room_id=user_id, defaults={'host': request.user, 'is_active': False})
+            # locked before the check, so the second of two requests sees the room the first one opened
+            room = Room.objects.select_for_update().get(room_id=user_id)
+            if room.is_active:
+                return Response({'error': 'You already have an active room'}, status=status.HTTP_400_BAD_REQUEST)
+            
+            room.name = name
+            room.is_active = True
+            room.metadata = {'title': name, 'creatorId': user_id}
+            room.save()
+            room.shared_extracts.all().delete()
+            room.participants.all().delete()
+            room.research_interests.set([
+                ResearchInterest.objects.get_or_create(name=interest_name)[0]
+                for interest_name in research_interests
+            ])
+            room.join(request.user)
+            
+            # last, so a database error creates nothing in LiveKit and a LiveKit error undoes the database
+            create_livekit_room()
         
         return Response({
             'id': room.id,
             'name': room.name,
             'room_id': room.room_id,
             'created_at': room.created_at,
-            'host_id': str(room.host.id),
-            'research_interests': interests
-        }, status=status.HTTP_201_CREATED)
+            'host_id': user_id,
+            'research_interests': [interest.name for interest in room.research_interests.all()]
+        }, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
         
     except Exception as e:
         logger.exception("Error creating room")
@@ -608,7 +565,7 @@ def update_participant_role(request, room_id, participant_id):
             set_can_publish(room_id, str(participant.user.id), participant.can_broadcast())
         except Exception:
             logger.exception("Error changing the role in LiveKit")
-            # update() and not save(), which would insert the row again if the person has just left
+            # update() and not save(), which would insert the row again if the room has just ended
             Participant.objects.filter(pk=participant.pk).update(role=old_role)
             return Response(
                 {'error': 'Could not change the role. Please try again.'},

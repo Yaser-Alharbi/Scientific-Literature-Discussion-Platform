@@ -17,7 +17,7 @@ import {
 import { Participant, Track, Room as LiveKitRoomType } from 'livekit-client';
 import '@livekit/components-styles';
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { participantRole } from '@/lib/participantRole';
+import { isOnStage, participantRole } from '@/lib/participantRole';
 import { useAuthStore } from '@/store/authStore';
 import { useLivestreamStore } from '@/store/livestreamStore';
 import { usePaperStore } from '@/store/paperStore';
@@ -96,9 +96,7 @@ function MyVideoConference() {
     
     const { availableRooms } = useLivestreamStore.getState();
     const hostId = availableRooms.find(r => r.room_id === room.name)?.hostId;
-    const role = participantRole(participant, hostId);
-    
-    return role === 'host' || (role === 'guest' && currentUserRole === 'host');
+    return isOnStage(participant, hostId);
   });
   
   if (filteredTracks.length === 0) {
@@ -732,6 +730,12 @@ export default function Page() {
     })();
   }, [roomId, joinRoom, fetchRooms]);
 
+  // Only the Leave button ends the host's room. A disconnect can be a reload or a second tab.
+  const goToRooms = () => {
+    leaveRoom();
+    router.push('/rooms');
+  };
+
   const handleLeaveRoom = () => {
     if (currentUserRole === 'host') {
       const { currentRoomId, deleteRoom } = useLivestreamStore.getState();
@@ -742,8 +746,7 @@ export default function Page() {
       }
     }
     
-    leaveRoom();
-    router.push('/rooms');
+    goToRooms();
   };
   
   const handleDeviceError = (error: { source: Track.Source; error: Error }) => {
@@ -849,7 +852,7 @@ export default function Page() {
         adaptiveStream: true,
         dynacast: true
       }}
-      onDisconnected={handleLeaveRoom}
+      onDisconnected={goToRooms}
     >
       <LayoutContextProvider>
         <div data-lk-theme="default" className="flex flex-col h-screen w-full bg-black">
@@ -860,45 +863,32 @@ export default function Page() {
                 <MyVideoConference />
               </div>
               
-              {(currentUserRole === 'host' || currentUserRole === 'guest') && (
+              {currentUserRole && (
                 <div className="fixed bottom-4 left-0 right-0 z-10 flex justify-start items-center ml-6">
-                  <div className="flex items-center bg-gray-900/90 backdrop-blur-sm rounded-full px-6 py-2 shadow-lg border border-gray-700">
-                    <ControlBar 
-                      className="!p-0"
-                      style={{
-                        display: 'flex',
-                        background: 'transparent',
-                        border: 'none',
-                        boxShadow: 'none',
-                        padding: 0
-                      }}
-                      variation="verbose"
-                      controls={{
-                        microphone: true,
-                        camera: true,
-                        screenShare: currentUserRole === 'host' || currentUserRole === 'guest',
-                        chat: false,
-                        leave: true,
-                        settings: false
-                      }}
-                      onDeviceError={handleDeviceError}
-                    />
+                  <div className="flex items-center gap-4 bg-gray-900/90 backdrop-blur-sm rounded-full px-6 py-2 shadow-lg border border-gray-700">
+                    {currentUserRole !== 'viewer' && (
+                      <ControlBar 
+                        className="!p-0"
+                        style={{
+                          display: 'flex',
+                          background: 'transparent',
+                          border: 'none',
+                          boxShadow: 'none',
+                          padding: 0
+                        }}
+                        variation="verbose"
+                        controls={{
+                          microphone: true,
+                          camera: true,
+                          screenShare: true,
+                          chat: false,
+                          leave: false,
+                          settings: false
+                        }}
+                        onDeviceError={handleDeviceError}
+                      />
+                    )}
                     
-                    <button 
-                      className="lk-button ml-4 flex items-center justify-center gap-2"
-                      onClick={toggleChat}
-                    >
-                      <ChatIcon />
-                      <span>Chat</span>
-                    </button>
-                    
-                  </div>
-                </div>
-              )}
-              
-              {currentUserRole === 'viewer' && (
-                <div className="fixed bottom-4 left-0 right-0 z-10 flex justify-start items-center ml-6">
-                  <div className="flex items-center bg-gray-900/90 backdrop-blur-sm rounded-full px-6 py-2 shadow-lg border border-gray-700">
                     <button 
                       className="lk-button flex items-center justify-center gap-2 bg-red-600 hover:bg-red-700 text-white"
                       onClick={handleLeaveRoom}
@@ -912,7 +902,7 @@ export default function Page() {
                     </button>
                     
                     <button 
-                      className="lk-button ml-4 flex items-center justify-center gap-2"
+                      className="lk-button flex items-center justify-center gap-2"
                       onClick={toggleChat}
                     >
                       <ChatIcon />
