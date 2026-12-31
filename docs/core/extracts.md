@@ -16,7 +16,7 @@ Stage 2, PR `s2-extracts`.
 | An extract picked in a room's list stayed picked after Cancel, and could be shared later while the list showed an error. | fix | Opening the list starts with nothing picked. |
 | `shareExtract` in the paper store called a route that does not exist. | fix | Removed, with `sharedExtract`, `setSharedExtract` and `clearResults`, which nothing used. Sharing in a room has its own code. |
 
-Code: `frontend/src/store/paperStore.ts`, `frontend/src/lib/paperApi.ts`, `frontend/src/components/papers/ExtractModal.tsx`, `frontend/src/app/(user-data)/extracts/page.tsx` and the extract list in `frontend/src/app/(livestream)/room/[roomId]/page.tsx`. The server code did not change.
+Code: `frontend/src/store/paperStore.ts`, `frontend/src/lib/paperApi.ts`, `frontend/src/components/papers/ExtractModal.tsx`, `frontend/src/app/(user-data)/extracts/page.tsx` and the extract list in `frontend/src/components/livestream/ReferencesPanel.tsx`. The server code did not change.
 
 ## Good to know
 - If you close the window while a save is running, the extract is still saved. If that save fails, no message appears.

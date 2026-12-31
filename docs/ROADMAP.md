@@ -163,4 +163,6 @@ Findings outside the current stage go here, with the stage they belong to.
 - **Stage 3:** A host who clicks Leave and opens a new room before LiveKit's "room finished" report arrives has the new room closed by it. The report took under 0.1 s on a local server. It can be late when the backend is slow or LiveKit repeats it. Saving LiveKit's room id would catch it, but must also handle a room that LiveKit creates again by itself.
 - **Stage 3:** Two requests to open a room at the same moment are kept apart by a row lock, which SQLite ignores. Test it on PostgreSQL.
 - **Stage 3:** A reopened room keeps its first creation date, so the room list shows it below newer rooms.
+- **Stage 4:** In a room, windows up to about 1,500 px wide cut off the side panel's close button, and the menu bar covers the room's header.
+- **Stage 4:** A person without a microphone track has a second, empty tile in the room, labelled "<name>'s screen".
 - **Stage 4:** A room card says "N total participant/s have joined this room", but the number is the people in the room at that moment.

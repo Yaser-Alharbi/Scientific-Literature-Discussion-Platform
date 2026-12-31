@@ -14,7 +14,7 @@ Stage 2, how rooms open, how people leave and how rooms end.
 | A person could be left in the list after a room closed, and was in the next session with their old role. | fix | A room opens with only the host in it. |
 | A second room with the same name failed with an error and left an unused room in LiveKit. | fix | Rooms may share a name. If opening a room fails, nothing is left behind and a closed room keeps its old content. |
 
-Code: `create_room` in `backend/livestream/views.py`, `backend/livestream/webhook_events.py`, `Participant` in `backend/livestream/models.py`, `frontend/src/lib/participantRole.ts` and `frontend/src/app/(livestream)/room/[roomId]/page.tsx`.
+Code: `create_room` in `backend/livestream/views.py`, `backend/livestream/webhook_events.py`, `Participant` in `backend/livestream/models.py`, `frontend/src/lib/participantRole.ts`, `frontend/src/app/(livestream)/room/[roomId]/page.tsx` (joining, leaving and layout) and `frontend/src/components/livestream/` (the header, video, chat, participants and references).
 
 ## Good to know
 - A host who closes the tab waits about a minute before opening another room, or joins again and clicks Leave Room. Until then the page says "You already have an active room".
@@ -22,7 +22,7 @@ Code: `create_room` in `backend/livestream/views.py`, `backend/livestream/webhoo
 - The server learns who left from LiveKit's webhooks. LiveKit Cloud cannot reach a backend on localhost, so there a room stays in the list until its host clicks Leave Room.
 - If LiveKit's report that somebody joined gets lost, that person is missing from the list and the host cannot invite them. A reload repairs it.
 
-The server and the rule for who is on camera have tests. The room page has none, because the test runner cannot render components. The click-through below covers it.
+The server, the rule for who is on camera, and what each part of the room page shows have tests. Clicks, cameras and live updates do not. The click-through below covers them.
 
 ## Click-through
 Use two tabs. Sign in as the test user Full in the first, who is the host, and as Empty in the second (see "Test users" in `docs/testing.md`). On the room list, clear the interest filter first: it starts with your own interests and hides rooms without any of them.
