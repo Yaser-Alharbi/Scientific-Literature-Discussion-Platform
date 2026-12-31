@@ -253,6 +253,7 @@ const UI_FAKES: Record<string, string> = {
   ),
   'livekit-client': dataModule('export const Track = globalThis.__roomTestHooks.livekit.Track;'),
   '@livekit/components-styles': dataModule('export {};'),
+  'next/link': dataModule('export default "a";'),
   'next/navigation': dataModule(
     'export const useParams = () => globalThis.__roomTestHooks.navigation.useParams();' +
       'export const useRouter = () => globalThis.__roomTestHooks.navigation.useRouter();',
