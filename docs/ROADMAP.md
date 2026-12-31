@@ -7,7 +7,7 @@ Status: `[ ]` todo, `[~]` in progress, `[x]` done. Tick a stage in its final PR 
 | # | Stage | Branch | Status |
 |---|---|---|---|
 | 1 | Room security | `stage-1-room-security` | [x] |
-| 2 | Core fixes | `stage-2-core` | [ ] |
+| 2 | Core fixes | `stage-2-core` | [x] |
 | 3 | Security checks and full verification | `stage-3-security` | [ ] |
 | 4 | Looks | `stage-4-looks` | [ ] |
 | 5 | Deploy | `stage-5-deploy` | [ ] |
@@ -158,6 +158,7 @@ Findings outside the current stage go here, with the stage they belong to.
 - **Stage 3:** LiveKit's free plan has 5,000 minutes a month, and nothing limits how long a room runs or when rooms can be opened. When they run out, LiveKit refuses new requests and does not charge. Choose the limits here.
 - **Stage 3:** The free OpenAlex key allows about 500 searches a day, and nothing keeps one person from using them all.
 - **Stage 3:** `axios` is in `frontend/package.json`, but nothing uses it.
+- **Stage 5:** The link in the password reset email opens the old university server, which no longer answers. In the Firebase console, under Authentication, Templates, Password reset, set the action URL to `/ResetPassword` on the deployed address, then test it with a real inbox.
 - **Stage 5:** Search results are cached in each server process and are lost on a restart. Choose a cache that all processes share.
 - **Stage 4:** The sign-up form shows Firebase's raw text, such as "Firebase: Error (auth/email-already-in-use)." The login form already turns these codes into plain sentences.
 - **Stage 3:** The home page shows a person as signed in from data saved in the browser, without asking the server. Someone whose account was removed from the database looks signed in until they open a page that loads their profile.
