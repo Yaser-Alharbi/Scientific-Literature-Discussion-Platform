@@ -71,7 +71,7 @@ beforeEach(() => {
 test('saveExtract closes the modal 2 seconds after succeeding', async (t) => {
   // catches: breaking the existing 2-second auto-close after a successful save
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  useAuthStore.setState({ isAuthenticated: true, token: 'tok' });
+  useAuthStore.setState({ isAuthenticated: true });
   setFetchHandler(() => new Response('{}'));
 
   usePaperStore.getState().openExtractModal(paperA);
@@ -92,7 +92,7 @@ test('saveExtract closes the modal 2 seconds after succeeding', async (t) => {
 test('opening another paper within 2 seconds of a save keeps the new modal open with its text', async (t) => {
   // catches: R9a (2-second close timer closing a different paper modal and dropping typed text)
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  useAuthStore.setState({ isAuthenticated: true, token: 'tok' });
+  useAuthStore.setState({ isAuthenticated: true });
   setFetchHandler(() => new Response('{}'));
 
   usePaperStore.getState().openExtractModal(paperA);
@@ -113,7 +113,7 @@ test('opening another paper within 2 seconds of a save keeps the new modal open 
 test('closing the modal mid-save and opening another paper ignores the first save succeeding', async (t) => {
   // catches: R9b (in-flight save leaving saveExtractLoading true, marking a new modal succeeded, and closing it)
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  useAuthStore.setState({ isAuthenticated: true, token: 'tok' });
+  useAuthStore.setState({ isAuthenticated: true });
   const pending = deferred<Response>();
   setFetchHandler(() => pending.promise);
 
@@ -142,7 +142,7 @@ test('closing the modal mid-save and opening another paper ignores the first sav
 test('closing the modal mid-save and reopening the same paper ignores the first save succeeding', async (t) => {
   // catches: R9b (comparing currentPaper by reference without cloning on open, so reopening the same paper still receives the stale save result)
   t.mock.timers.enable({ apis: ['setTimeout'] });
-  useAuthStore.setState({ isAuthenticated: true, token: 'tok' });
+  useAuthStore.setState({ isAuthenticated: true });
   const pending = deferred<Response>();
   setFetchHandler(() => pending.promise);
 
@@ -169,7 +169,7 @@ test('closing the modal mid-save and reopening the same paper ignores the first 
 
 test('closing the modal mid-save and opening another paper hides a failure from the first save', async () => {
   // catches: R9b (failed in-flight save writing its error message into a newly opened modal)
-  useAuthStore.setState({ isAuthenticated: true, token: 'tok' });
+  useAuthStore.setState({ isAuthenticated: true });
   const pending = deferred<Response>();
   setFetchHandler(() => pending.promise);
 
@@ -190,7 +190,7 @@ test('closing the modal mid-save and opening another paper hides a failure from 
 
 test('a failed save shows its error in the modal it was started from and keeps the text', async () => {
   // catches: a guard against late saves that also hides the error of the modal still open
-  useAuthStore.setState({ isAuthenticated: true, token: 'tok' });
+  useAuthStore.setState({ isAuthenticated: true });
   setFetchHandler(() => new Response(JSON.stringify({ error: 'Database unavailable' }), { status: 500 }));
 
   usePaperStore.getState().openExtractModal(paperA);
@@ -204,8 +204,8 @@ test('a failed save shows its error in the modal it was started from and keeps t
   assert.equal(state.extractFormData.extract, 'First extract');
 });
 
-test('saveExtract sends the current Firebase token, not the stored token, and works when stored token is null', async (t) => {
-  // catches: R9e / R17 (saveExtract reading stale token from authStore or failing when authStore.token is null)
+test('saveExtract sends the current Firebase token', async (t) => {
+  // catches: the extract sent without a login, which the server refuses
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const authHeaders: Array<string | null> = [];
   setFetchHandler((_url, init) => {
@@ -213,48 +213,40 @@ test('saveExtract sends the current Firebase token, not the stored token, and wo
     return new Response('{}');
   });
 
-  useAuthStore.setState({ isAuthenticated: true, token: 'stale-store-token' });
+  useAuthStore.setState({ isAuthenticated: true });
   usePaperStore.getState().openExtractModal(paperA);
   usePaperStore.getState().updateExtractFormData({ extract: 'First extract' });
   await usePaperStore.getState().saveExtract();
 
-  useAuthStore.setState({ isAuthenticated: true, token: null });
-  usePaperStore.getState().openExtractModal(paperB);
-  usePaperStore.getState().updateExtractFormData({ extract: 'Second extract' });
-  await usePaperStore.getState().saveExtract();
-
-  assert.deepEqual(authHeaders, ['Bearer fresh-firebase-token', 'Bearer fresh-firebase-token']);
+  assert.deepEqual(authHeaders, ['Bearer fresh-firebase-token']);
   assert.equal(usePaperStore.getState().saveExtractError, null);
   assert.equal(usePaperStore.getState().saveExtractSuccess, true);
 });
 
-test('fetchUserExtracts sends the current Firebase token, not the stored token, and works when stored token is null', async () => {
-  // catches: R9e / R17 (fetchUserExtracts reading stale token from authStore or skipping the request when authStore.token is null)
+test('fetchUserExtracts sends the current Firebase token', async () => {
+  // catches: the list requested without a login, which the server refuses
   const authHeaders: Array<string | null> = [];
   setFetchHandler((_url, init) => {
     authHeaders.push(new Headers(init?.headers).get('Authorization'));
     return new Response(JSON.stringify([sampleExtract]));
   });
 
-  useAuthStore.setState({ isAuthenticated: true, token: 'stale-store-token' });
+  useAuthStore.setState({ isAuthenticated: true });
   await usePaperStore.getState().fetchUserExtracts();
 
-  useAuthStore.setState({ isAuthenticated: true, token: null });
-  await usePaperStore.getState().fetchUserExtracts();
-
-  assert.deepEqual(authHeaders, ['Bearer fresh-firebase-token', 'Bearer fresh-firebase-token']);
+  assert.deepEqual(authHeaders, ['Bearer fresh-firebase-token']);
   assert.deepEqual(usePaperStore.getState().userExtracts, [sampleExtract]);
 });
 
 test('saveExtract sends nothing and sets an error when isAuthenticated is false', async () => {
-  // catches: R9e (checking authStore.token instead of isAuthenticated, or calling the server while signed out)
+  // catches: R9e (calling the server while signed out)
   let calls = 0;
   setFetchHandler(() => {
     calls += 1;
     return new Response('{}');
   });
 
-  useAuthStore.setState({ isAuthenticated: false, token: 'leftover-token' });
+  useAuthStore.setState({ isAuthenticated: false });
   usePaperStore.getState().openExtractModal(paperA);
   usePaperStore.getState().updateExtractFormData({ extract: 'Finding' });
   await usePaperStore.getState().saveExtract();
@@ -265,7 +257,7 @@ test('saveExtract sends nothing and sets an error when isAuthenticated is false'
 
 test('fetchUserExtracts stores the server error message in extractsError and clears it on a later success', async () => {
   // catches: R9h (swallowing fetch failures so the room picker shows the empty-list message, or leaving a stale error after retry)
-  useAuthStore.setState({ isAuthenticated: true, token: 'tok' });
+  useAuthStore.setState({ isAuthenticated: true });
 
   setFetchHandler(() => new Response(JSON.stringify({ error: 'Database unavailable' }), { status: 500 }));
   await usePaperStore.getState().fetchUserExtracts();
@@ -283,7 +275,7 @@ test('fetchUserExtracts stores the server error message in extractsError and cle
 
 test('asking for the extracts again while they load sends one request', async () => {
   // catches: a second click in a room starting a second load, whose failure would hide the list that did load
-  useAuthStore.setState({ isAuthenticated: true, token: 'tok' });
+  useAuthStore.setState({ isAuthenticated: true });
   const pending = deferred<Response>();
   let calls = 0;
   setFetchHandler(() => {

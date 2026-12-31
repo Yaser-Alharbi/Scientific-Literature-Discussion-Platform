@@ -36,15 +36,9 @@ async function discardNewAccount(user: UserCredential['user']) {
   }
 }
 
-async function getAuthToken(forceRefresh = false): Promise<string | null> {
-  const currentUser = auth.currentUser;
-  return currentUser ? currentUser.getIdToken(forceRefresh) : null;
-}
-
 //structure of the authentication state so we can use it in the store
 interface AuthState {
   user: User | null;
-  token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
@@ -62,7 +56,6 @@ interface AuthActions {
   updateProfile: (changes: ProfileUpdate) => Promise<void>;
   setPassword: (password: string, currentPassword?: string) => Promise<void>;
   clearError: () => void;
-  refreshToken: () => Promise<void>;
   syncAuthState: () => void;
   fetchResearchInterests: () => Promise<string[]>;
 }
@@ -76,7 +69,6 @@ export const useAuthStore = create<AuthStore>()(
   persist(
     (set, get) => ({
       user: null,
-      token: null,
       isAuthenticated: false,
       isLoading: false,
       error: null,
@@ -84,21 +76,14 @@ export const useAuthStore = create<AuthStore>()(
       // Action to clear any error messages
       clearError: () => set({ error: null }),
 
-      // Login action - authenticates a user with Firebase and stores the token
+      // Login action - authenticates a user with Firebase
       login: async (email: string, password: string) => {
         try {
           set({ isLoading: true, error: null });
           
           
           // login in with Firebase
-          const userCredential: UserCredential = await signInWithEmailAndPassword(auth, email, password);
-          const token = await userCredential.user.getIdToken();
-          
-          if (!token) {
-            throw new Error('Failed to get authentication token');
-          }
-          
-          set({ token });
+          await signInWithEmailAndPassword(auth, email, password);
           
           // fetch user profile
           await get().fetchProfile();
@@ -126,7 +111,6 @@ export const useAuthStore = create<AuthStore>()(
             isLoading: false, 
             error: message,
             isAuthenticated: false,
-            token: null,
             user: null
           });
           
@@ -142,8 +126,7 @@ export const useAuthStore = create<AuthStore>()(
           set({ isLoading: true, error: null });
 
           const { token: customToken } = await api.getTestUserToken(uid);
-          const { user } = await signInWithCustomToken(auth, customToken);
-          set({ token: await user.getIdToken() });
+          await signInWithCustomToken(auth, customToken);
 
           await get().fetchProfile();
           const { error, isAuthenticated } = get();
@@ -156,14 +139,13 @@ export const useAuthStore = create<AuthStore>()(
             isLoading: false,
             error: messageOf(error, 'Failed to log in as a test user'),
             isAuthenticated: false,
-            token: null,
             user: null,
           });
           throw error;
         }
       },
 
-      // Google Login action - authenticates with Google via Firebase and stores the token
+      // Google Login action - authenticates with Google via Firebase
       googleLogin: async () => {
         try {
           set({ isLoading: true, error: null });
@@ -175,13 +157,7 @@ export const useAuthStore = create<AuthStore>()(
 
           await new Promise(resolve => setTimeout(resolve, 500));
           
-          const token = await userCredential.user.getIdToken(true);
-          
-          if (!token) {
-            throw new Error('Failed to get authentication token');
-          }
-          
-          set({ token });
+          await userCredential.user.getIdToken(true);
           
           // fetch user profile
           await get().fetchProfile();
@@ -209,7 +185,6 @@ export const useAuthStore = create<AuthStore>()(
             isLoading: false, 
             error: message,
             isAuthenticated: false,
-            token: null,
             user: null
           });
           
@@ -230,17 +205,12 @@ export const useAuthStore = create<AuthStore>()(
           const userCredential: UserCredential = await signInWithPopup(auth, provider);
           
           //fresh token
-          const token = await userCredential.user.getIdToken(true);
-          
-         
-          set({ token });
-          
-          
+          await userCredential.user.getIdToken(true);
+
           // a failure here is cleaned up by the catch below (Firebase sign-out, cleared state)
           await api.register({ auth_methods: 'google' });
 
-          const freshToken = await userCredential.user.getIdToken(true);
-          set({ token: freshToken });
+          await userCredential.user.getIdToken(true);
 
           await get().fetchProfile();
 
@@ -259,7 +229,6 @@ export const useAuthStore = create<AuthStore>()(
           set({ 
             isLoading: false, 
             error: messageOf(error, 'Failed to register Google user'),
-            token: null,
             user: null,
             isAuthenticated: false
           });
@@ -274,11 +243,7 @@ export const useAuthStore = create<AuthStore>()(
           
           // create user in Firebase
           const userCredential: UserCredential = await createUserWithEmailAndPassword(auth, email, password);
-          const token = await userCredential.user.getIdToken(true);
-          
-          if (!token) {
-            throw new Error('Failed to get authentication token');
-          }
+          await userCredential.user.getIdToken(true);
           
           // register user in backend
           try {
@@ -290,11 +255,7 @@ export const useAuthStore = create<AuthStore>()(
             throw registerError;
           }
           
-          set({ token });
-
-
-          const freshToken = await userCredential.user.getIdToken(true);
-          set({ token: freshToken });
+          await userCredential.user.getIdToken(true);
           
           await get().fetchProfile();
 
@@ -305,7 +266,7 @@ export const useAuthStore = create<AuthStore>()(
           
         } catch (error) {
           try {
-            signOut(auth);
+            await signOut(auth);
           } catch (e) {
             console.error("Error signing out:", e);
           }
@@ -314,7 +275,6 @@ export const useAuthStore = create<AuthStore>()(
             isLoading: false, 
             error: messageOf(error, 'Failed to register'),
             isAuthenticated: false,
-            token: null,
             user: null
           });
           throw error;
@@ -330,7 +290,6 @@ export const useAuthStore = create<AuthStore>()(
           // Clear state
           set({ 
             user: null, 
-            token: null, 
             isAuthenticated: false 
           });
         } catch (error) {
@@ -342,16 +301,15 @@ export const useAuthStore = create<AuthStore>()(
       fetchProfile: async () => {
         // after a page load Firebase restores the session asynchronously
         await auth.authStateReady();
-        const firebaseUser = auth.currentUser;
-        if (!firebaseUser) {
-          set({ error: 'No authentication token available', isAuthenticated: false, token: null });
+        if (!auth.currentUser) {
+          set({ error: 'No authentication token available', isAuthenticated: false });
           return;
         }
 
         set({ isLoading: true, error: null });
         try {
           const user = await api.getProfile();
-          set({ user, token: await firebaseUser.getIdToken(), isLoading: false, isAuthenticated: true });
+          set({ user, isLoading: false, isAuthenticated: true });
         } catch (error) {
           const message = messageOf(error, 'Failed to fetch profile');
 
@@ -365,8 +323,7 @@ export const useAuthStore = create<AuthStore>()(
             isLoading: false,
             error: message,
             isAuthenticated: false,
-            user: null,
-            token: null
+            user: null
           });
 
           try {
@@ -396,13 +353,6 @@ export const useAuthStore = create<AuthStore>()(
 
       //setPassword action - sets the user's password in Firebase and the backend
       setPassword: async (newPassword: string, currentPassword?: string) => {
-        const { token } = get();
-        
-        if (!token) {
-          set({ error: 'No authentication token available' });
-          return;
-        }
-        
         try {
           set({ isLoading: true, error: null });
           
@@ -451,12 +401,12 @@ export const useAuthStore = create<AuthStore>()(
           }
           
           // get fresh token after password change
-          const freshToken = await currentUser.getIdToken(true);
+          await currentUser.getIdToken(true);
           
           // update password in backend
           await api.setPassword(newPassword);
           
-          set({ token: freshToken, isLoading: false });
+          set({ isLoading: false });
         } catch (error) {
           set({ 
             isLoading: false, 
@@ -464,29 +414,6 @@ export const useAuthStore = create<AuthStore>()(
           });
           throw error;
         }
-      },
-
-      // refresh token action - refreshes the user's token and updates the state
-      refreshToken: async () => {
-        try {
-          set({ isLoading: true, error: null });
-          
-        const token = await getAuthToken(true);
-        
-        if (!token) {
-          throw new Error('No authenticated user found');
-        }
-        
-        set({ token, error: null, isLoading: false });
-        
-        // fetch profile after token refresh
-        await get().fetchProfile();
-      } catch (error) {
-        set({ 
-          isLoading: false, 
-          error: messageOf(error, 'Failed to refresh token')
-        });
-      }
       },
 
       // sync auth state action - syncs the auth state with the backend
@@ -537,7 +464,6 @@ export const useAuthStore = create<AuthStore>()(
       // in development only for this tab, like the Firebase login in lib/firebase.ts
       storage: createJSONStorage(() => (process.env.NODE_ENV === 'development' ? sessionStorage : localStorage)),
       partialize: (state) => ({ 
-        token: state.token,
         isAuthenticated: state.isAuthenticated,
         user: state.user
       })

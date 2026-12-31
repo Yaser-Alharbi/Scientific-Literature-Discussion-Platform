@@ -14,7 +14,7 @@ export default function Navbar() {
     const [showDropdown, setShowDropdown] = useState(false);
     const dropdownRef = useRef(null);
     const router = useRouter();
-    const { user, logout, isAuthenticated, token, isLoading } = useAuthStore();
+    const { user, logout, isAuthenticated, isLoading } = useAuthStore();
     const pathname = usePathname();
     
     //  click outside to close dropdown

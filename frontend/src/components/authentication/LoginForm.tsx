@@ -17,7 +17,6 @@ export default function LoginForm() {
     isLoading, 
     error: storeError, 
     clearError,
-    token,
     user
   } = useAuthStore();
   
@@ -33,10 +32,10 @@ export default function LoginForm() {
   useEffect(() => {
     // redirect if authenticated AND if there is a user object
     // redirect only happens if django auth was successful not only firebase auth
-    if (isAuthenticated && token && user) {
+    if (isAuthenticated && user) {
       router.push('/');
     }
-  }, [isAuthenticated, token, user, router]);
+  }, [isAuthenticated, user, router]);
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
