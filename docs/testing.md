@@ -78,7 +78,7 @@ End-to-end through the real frontend, backend and Firebase, so run it against yo
 Frontend (Node 22.15 or newer, which the store tests need for `registerHooks`), from `frontend/` after `npm ci`:
 - `npm run lint` runs Oxlint with the rules in `.oxlintrc.json`. It fails on any finding beyond `lint-baseline.json` (keyed by file and rule), ignores `eslint-disable` comments and rejects `oxlint-disable` comments. `npm run lint:full` prints the raw report. After fixing findings, `node scripts/lint-baseline.mjs --update` lowers the baseline; it refuses to raise it.
 - `npm run typecheck` runs `tsc --noEmit`.
-- `npm run test` runs `tests/*.test.ts` with Node's built-in runner. It uses `--experimental-strip-types`.
+- `npm run test` runs `tests/*.test.ts` with Node's built-in runner. It uses `--experimental-strip-types`. `tests/support/renderComponent.ts` renders a component to text with a fake LiveKit. Clicks and effects do not run there.
 - `npm run build` needs the `NEXT_PUBLIC_*` variables from `.env.example` set (placeholder values are enough for a build), otherwise Firebase fails while prerendering `/Login`.
 
 ### The network guard
