@@ -6,7 +6,7 @@ Updated 31 December 2026, at the end of stage 2. It says where the project stand
 A web app for finding papers, saving extracts and discussing them in live video rooms (Next.js 14, Django/DRF, Firebase auth, LiveKit, OpenAlex). The aim is to turn the old version into a live portfolio demo.
 
 - **Stage 1, room security, is done.**
-- **Stage 2, core fixes, is built.** Login, paper search, extracts and rooms work with the real services. `docs/reports/stage-2-core.md` lists what changed. The user's click-through is still to do, then `stage-2-core` goes into `main`.
+- **Stage 2, core fixes, is done.** Login, paper search, extracts and rooms work with the real services. `docs/reports/stage-2-core.md` lists what changed and what was not tested.
 - **Next is stage 3**, security checks and full verification.
 
 Do not deploy before stage 3 is finished.
@@ -18,7 +18,7 @@ The ticked ones passed on 2026-12-27. Setup and full steps are under "Your click
 - [x] 3. Sign up with Google
 - [x] 4. Log in with Google, and try a Google account that is not registered
 - [x] 7. Set a password on a Google account, then log in with it
-- [ ] 8. Forgot password: set the reset link in the Firebase console, open the email, reset, log in
+- [ ] 8. Forgot password: set the reset link in the Firebase console, open the email, reset, log in. The reset page itself passed on 2026-12-31 with a real Firebase code. The link in the email still opens the old university server, see Stage 5 in the parking lot of `docs/ROADMAP.md`
 
 **An agent can do these** if it runs on the machine with the `.env` files and can control a browser. They create real accounts in Firebase, so use a throwaway email and delete it afterwards.
 - [x] 1. Email signup

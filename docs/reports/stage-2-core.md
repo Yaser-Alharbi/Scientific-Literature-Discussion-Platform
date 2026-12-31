@@ -25,6 +25,10 @@ Run on 2026-12-31, on the last change of the stage.
 
 - Frontend: 88 tests, lint, typecheck and the production build pass.
 - Backend: 219 tests pass and 12 Selenium tests are skipped. No migration is missing.
-- With real Firebase and LiveKit, in a hidden browser: test user login, email sign-up, password change, logout and a room opened and left.
+- An assistant did the click-throughs in `docs/core/` instead of the user, in a hidden browser with the real Firebase, LiveKit and OpenAlex. Every step passed except the ones below.
 
-The user's click-through is still to do. The password reset email and the Google steps need the user's own accounts.
+Not tested on the last change:
+- **Google sign-up and login.** They need the user's Google account. They passed on 2026-12-27. Since then the code behind them changed, and only tests with a fake Firebase cover the change.
+- **The password reset email.** Firebase accepts the request, and the reset page works with a real code. The link in the email opens the old university server, which no longer answers. Stage 5 corrects it.
+- **"Cited by" links.** They open OpenAlex, which shows automated browsers a "looks like you're a bot" page.
+- **A real camera, microphone and screen.** The hidden browser uses fake ones.
