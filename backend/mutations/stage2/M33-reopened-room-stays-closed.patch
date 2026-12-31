@@ -1,0 +1,12 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 3b58e14..89be0cc 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -241,7 +241,6 @@ def create_room(request):
+                 return Response({'error': 'You already have an active room'}, status=status.HTTP_400_BAD_REQUEST)
+             
+             room.name = name
+-            room.is_active = True
+             room.metadata = {'title': name, 'creatorId': user_id}
+             room.save()
+             room.shared_extracts.all().delete()

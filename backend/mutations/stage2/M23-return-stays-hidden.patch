@@ -1,0 +1,12 @@
+diff --git a/backend/livestream/webhook_events.py b/backend/livestream/webhook_events.py
+index ffb26a1..492c66e 100644
+--- a/backend/livestream/webhook_events.py
++++ b/backend/livestream/webhook_events.py
+@@ -50,7 +50,6 @@ def handle_participant_joined(event_data):
+                 
+                 # Create participant if doesn't exist
+                 participant = room.join(user)
+-                participant.is_connected = True
+                 participant.livekit_sid = participant_info.get('sid', '')
+                 participant.save(update_fields=['is_connected', 'livekit_sid'])
+ 

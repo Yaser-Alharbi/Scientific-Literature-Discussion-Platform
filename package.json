@@ -1,0 +1,7 @@
+{
+  "name": "discussion-platform",
+  "private": true,
+  "scripts": {
+    "dev": "node dev.mjs"
+  }
+}

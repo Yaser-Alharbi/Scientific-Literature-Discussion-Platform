@@ -4,7 +4,7 @@ from django.db import models
 from django.conf import settings
 
 class Room(models.Model):
-    name = models.CharField(max_length=100, unique=True, null=True, blank=True)
+    name = models.CharField(max_length=100, null=True, blank=True)
     room_id = models.CharField(max_length=100, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
     host = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='hosted_rooms')
@@ -48,6 +48,8 @@ class Participant(models.Model):
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default='viewer')
     joined_at = models.DateTimeField(auto_now_add=True)
     last_active = models.DateTimeField(auto_now=True)
+    is_connected = models.BooleanField(default=True)
+    livekit_sid = models.CharField(max_length=100, blank=True, default='')  # LiveKit's id for the person's latest connection
     
     class Meta:
         unique_together = ('room', 'user')

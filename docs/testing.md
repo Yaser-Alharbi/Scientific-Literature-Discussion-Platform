@@ -18,7 +18,7 @@ Tests must catch real breaks. An agent that can read the tests and write code th
 - **Expected values are hand-derived literals.** Never compute the expected value with the code under test or its helpers (a mirror assertion is always true).
 - **Tests behavior, not text or constants.** No asserting that a file contains a line, that a constant has a value, or that a removed name stays removed.
 - **Tests our code, not the framework.** Test the routes, queries, payloads and decisions we wrote, not Django, DRF or Next.js internals. Trivial getters and forwarding need no test.
-- **Real code over mocks.** Fake only external boundaries: SerpAPI, CrossRef, Unpaywall, LiveKit, Firebase and the network. Never assert on the mock itself. Learn the real method's side effects before faking it.
+- **Real code over mocks.** Fake only external boundaries: OpenAlex, LiveKit, Firebase and the network. Never assert on the mock itself. Learn the real method's side effects before faking it.
 - **Fakes are specific and complete:** one fixture per branch (success, 4xx/5xx, timeout, malformed body), mirroring the full real response shape, with call counts and arguments asserted where they are part of the contract.
 - **Production code carries production methods only.** Helpers that only tests use live in test utilities.
 - One behavior per test, a clear name.
@@ -32,7 +32,7 @@ Tests must catch real breaks. An agent that can read the tests and write code th
 For each test you wrote, mentally (or actually) apply realistic bugs to the production code: wrong constant or argument, wrong branch, missing side effect, empty return, missing validation for empty/zero/malformed/unauthorized input. At least one test must fail for each. Revert any real mutation afterward. A mutation nothing catches means the behavior is unprotected or the test is tautological.
 
 ## Project specifics
-- SerpAPI is paid: always fake it. Firebase, LiveKit and network calls are faked at the boundary.
+- OpenAlex has a daily limit: always fake it. Firebase, LiveKit and network calls are faked at the boundary.
 - Backend: Django's test runner (`python manage.py test`) on SQLite, no browser. The Selenium suite in `authentication/tests.py` is optional.
 - Run the whole project suite before calling anything done, not just the new test file, and name any failure.
 
@@ -45,6 +45,29 @@ Backend (Python 3.12; 3.11 also works; 3.13 does not, see the parking lot), from
 - `python manage.py makemigrations --check --dry-run` must report no changes.
 - `python scripts/mutation_check.py` must report every patch killed. It runs the patches of every phase, not just the current one.
 
+### Test users
+For checking the app by hand. In local development the login page lists four test users, and one click signs in as that person without a password.
+
+| Test user | Starts with | Use it for |
+|---|---|---|
+| New | Nothing filled in | What a person sees right after signing up |
+| Empty | A complete profile, no extracts, no past room | Searching and saving the first extract, being the guest in a room |
+| Full | A complete profile, 24 extracts, a closed room | The extracts page, hosting a room, reopening a room |
+| Awkward | Very long names and texts, papers with missing details | Pages that break on long or missing text |
+
+Set them up once:
+1. Add the line `DEV_LOGIN=1` to `backend/.env`. Never do this on a server that other people can reach.
+2. From `backend/`, run `python manage.py migrate` and then `python manage.py seed_test_users`.
+
+Then run `npm run dev` in the main folder, with the Python environment active, and open `http://localhost:3000/Login`. It starts the backend and the frontend. Ctrl+C stops both.
+
+- **Reset.** Leave open rooms, run `python manage.py seed_test_users` again and reload open pages. This puts the test users back to the table above and changes no other account. The command deletes and recreates them, so extracts that somebody shared in a test user's room go with that room. That person's own saved extracts stay. A changed name stays in the menu until you open the profile page.
+- **Your own data.** With `DEV_LOGIN=1` the backend uses `backend/dev.sqlite3`. Your accounts in `backend/db.sqlite3` are not used or changed, and cannot log in until you turn it off.
+- **Logins.** With `npm run dev` a login lasts as long as its tab. A new tab starts logged out, and a reload keeps the login. In the production build people stay logged in, as usual.
+- **Two people at once.** Use two tabs, each with its own test user.
+- **Real accounts.** Changing a password, Google login and the reset email still need one. For a test user, changing the password fails with "Current password is incorrect", because the account has none.
+- **Firebase.** The first sign-in of each test user creates an account without an email address in the Firebase project, four in total.
+
 ### Running the Selenium suite
 End-to-end through the real frontend, backend and Firebase, so run it against your local setup, not in CI. It is ordered and stateful: test 01 signs up a new user and the later tests reuse it, so run the whole class, not single tests. It creates real Firebase users (`testuserNNNN@example.com`).
 1. Backend: `cd backend && python manage.py runserver 8000` (with `backend/.env` set).
@@ -52,14 +75,14 @@ End-to-end through the real frontend, backend and Firebase, so run it against yo
 3. Chrome installed; Selenium 4 fetches a matching driver itself.
 4. `cd backend && RUN_SELENIUM=1 python manage.py test authentication.tests` runs headless. Add `SELENIUM_HEADED=1` to watch the browser, `FRONTEND_URL=http://host:port` if the frontend is elsewhere.
 
-Frontend (Node 22.12 or newer, which Oxlint requires), from `frontend/` after `npm ci`:
+Frontend (Node 22.15 or newer, which the store tests need for `registerHooks`), from `frontend/` after `npm ci`:
 - `npm run lint` runs Oxlint with the rules in `.oxlintrc.json`. It fails on any finding beyond `lint-baseline.json` (keyed by file and rule), ignores `eslint-disable` comments and rejects `oxlint-disable` comments. `npm run lint:full` prints the raw report. After fixing findings, `node scripts/lint-baseline.mjs --update` lowers the baseline; it refuses to raise it.
 - `npm run typecheck` runs `tsc --noEmit`.
-- `npm run test` runs `tests/*.test.ts` with Node's built-in runner. It uses `--experimental-strip-types`.
+- `npm run test` runs `tests/*.test.ts` with Node's built-in runner. It uses `--experimental-strip-types`. `tests/support/renderComponent.ts` renders a component to text with a fake LiveKit. Clicks and effects do not run there.
 - `npm run build` needs the `NEXT_PUBLIC_*` variables from `.env.example` set (placeholder values are enough for a build), otherwise Firebase fails while prerendering `/Login`.
 
 ### The network guard
-`django_backend.test_runner.NetworkBlockingRunner` blocks every non-loopback DNS lookup and connection while tests run, and clears proxy variables so a loopback proxy cannot be used to get out. It raises `NetworkAccessBlocked`, a `BaseException` on purpose: production code catches `Exception` around its third-party calls (the `enrich_*` loops, `search_scholar`, `FirebaseAuthentication`), and an ordinary exception would be swallowed and leave the test green. A test that reaches the network therefore errors with that name; fix it by faking the boundary with `testsupport/` (`FakeHTTP`, `FakeLiveKit`, `fake_firebase`, `FakeClock`), never by catching the error.
+`django_backend.test_runner.NetworkBlockingRunner` blocks every non-loopback DNS lookup and connection while tests run, and clears proxy variables so a loopback proxy cannot be used to get out. It raises `NetworkAccessBlocked`, a `BaseException` on purpose: production code catches `Exception` around its third-party calls (`search_papers`, `FirebaseAuthentication`), and an ordinary exception would be swallowed and leave the test green. A test that reaches the network therefore errors with that name; fix it by faking the boundary with `testsupport/` (`FakeHTTP`, `FakeLiveKit`, `fake_firebase`, `FakeClock`), never by catching the error.
 
 ### The mutation runner
 `mutations/<phase>/*.patch` are one-line production-code bugs written before the tests that must catch them. The runner applies each one in turn, runs the suite and reverts it. A mutant counts as killed only if the suite fails and still runs the same number of tests. A patch that no longer applies is stale; one that does not compile or fails `manage.py check` is invalid; neither counts as a kill, and either fails the run.

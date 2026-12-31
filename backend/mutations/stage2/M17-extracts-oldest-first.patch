@@ -1,0 +1,10 @@
+diff --git a/backend/papers/models.py b/backend/papers/models.py
+index bf77f42..ff0045e 100644
+--- a/backend/papers/models.py
++++ b/backend/papers/models.py
+@@ -25,4 +25,4 @@ class PaperExtract(models.Model):
+     updated_at = models.DateTimeField(auto_now=True)
+     
+     class Meta:
+-        ordering = ['-created_at']
++        ordering = ['created_at']

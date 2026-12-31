@@ -98,6 +98,8 @@ export default function SignupForm({ provider, email }: SignupFormProps) {
         
     } catch (err) {
       setIsSuccess(false);
+      // the effect above clears the store's error before it can show it, so show the caught one
+      setError(err instanceof Error ? err.message : 'Failed to register');
       console.error(err);
     }
   };
@@ -105,8 +107,8 @@ export default function SignupForm({ provider, email }: SignupFormProps) {
   return (
     <div className="w-full p-8 space-y-6 bg-gray-900/40 backdrop-blur-md rounded-xl shadow-lg border border-gray-800 overflow-hidden relative">
       {/* Glow effects */}
-      <div className="absolute -right-16 -top-16 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl"></div>
-      <div className="absolute -left-16 -bottom-16 w-48 h-48 bg-indigo-600/5 rounded-full blur-3xl"></div>
+      <div className="pointer-events-none absolute -right-16 -top-16 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl"></div>
+      <div className="pointer-events-none absolute -left-16 -bottom-16 w-48 h-48 bg-indigo-600/5 rounded-full blur-3xl"></div>
       
       <h2 className="text-2xl font-bold text-center bg-clip-text text-transparent bg-gradient-to-r from-gray-100 to-blue-100 pb-2">
         Create Account

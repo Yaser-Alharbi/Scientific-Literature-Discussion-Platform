@@ -1,81 +1,29 @@
 // frontend/src/app/page.tsx
 
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useAuthStore } from '@/store/authStore';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
 
 export default function Home() {
   const { user, isAuthenticated, isLoading, syncAuthState } = useAuthStore();
   const router = useRouter();
-  const [countdown, setCountdown] = useState(15); // countdown time in seconds
   
   useEffect(() => {
     // initialize auth synchronization
     syncAuthState();
   }, [syncAuthState]);
 
-  // redirection with countdown
+  // logged-out people go straight to the login page
   useEffect(() => {
     if (!isAuthenticated && !isLoading) {
-      const timer = setInterval(() => {
-        setCountdown((prev) => {
-          if (prev <= 1) {
-            clearInterval(timer);
-            router.push('/Login');
-            return 0;
-          }
-          return prev - 1;
-        });
-      }, 1000);
-      
-      return () => clearInterval(timer);
+      router.replace('/Login');
     }
   }, [isAuthenticated, isLoading, router]);
 
-  // show loading state while checking authentication
-  if (isLoading) {
+  // also shown for the moment before the login page opens
+  if (isLoading || !isAuthenticated) {
     return <div>Loading...</div>;
-  }
-  
-  // if not authenticated, show message with the countdown
-  if (!isAuthenticated) {
-    return (
-      <div className="h-screen flex items-center justify-center relative" style={{
-        background: 'linear-gradient(140deg, #111827 0%, #131f37 50%, #0f1729 100%)',
-        backgroundAttachment: 'fixed'
-      }}>
-        {/* grid pattern*/}
-        <div className="absolute inset-0 opacity-3" style={{
-          backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cg fill-rule='evenodd'%3E%3Cg fill='%236b7280' fill-opacity='0.2'%3E%3Cpath opacity='.3' d='M96 95h4v1h-4v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4h-9v4h-1v-4H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15v-9H0v-1h15V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h9V0h1v15h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9h4v1h-4v9zm-1 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm9-10v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-10 0v-9h-9v9h9zm-9-10h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9zm10 0h9v-9h-9v9z'/%3E%3Cpath d='M6 5V0H5v5H0v1h5v94h1V6h94V5H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-          backgroundSize: '24px 24px'
-        }}></div>
-        
-        <div className="container mx-auto px-4 max-w-xl relative z-10">
-          <div className="bg-gray-900/40 backdrop-blur-md rounded-xl p-8 shadow-lg border border-gray-800 overflow-hidden relative w-full">
-            <div className="absolute -right-16 -top-16 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl"></div>
-            <div className="absolute -left-16 -bottom-16 w-48 h-48 bg-indigo-600/5 rounded-full blur-3xl"></div>
-            
-            <h1 className="text-3xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-gray-100 to-blue-100 pb-2 mb-4 text-center">You are not logged in</h1>
-            
-            <p className="mb-5 text-gray-300 text-center">
-              For the security of the platform, we require that you must be logged in to use this platform.
-            </p>
-            
-            <div className="bg-gray-800/30 backdrop-blur rounded-lg p-4 mb-5 border border-gray-700/20">
-              <p className="text-center text-gray-300">
-                You will be redirected to the <Link href="/Login" className="text-blue-300 hover:text-blue-200 transition-colors font-medium">login</Link> page in <span className="font-mono bg-gray-800 px-2 py-0.5 rounded">{countdown}</span> seconds.
-              </p>
-            </div>
-            
-            <p className="text-sm text-gray-400 text-center">
-              If you do not have an account please <Link href="/Signup" className="text-blue-300 hover:text-blue-200 transition-colors font-medium">Signup</Link>.
-            </p>
-          </div>
-        </div>
-      </div>
-    );
   }
 
   return (

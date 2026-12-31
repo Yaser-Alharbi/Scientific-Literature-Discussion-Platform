@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/webhook_events.py b/backend/livestream/webhook_events.py
+index ffb26a1..2cb4369 100644
+--- a/backend/livestream/webhook_events.py
++++ b/backend/livestream/webhook_events.py
+@@ -23,7 +23,7 @@ def handle_room_finished(event_data):
+         room.save()
+         
+         # Clear all participants for this room
+-        Participant.objects.filter(room=room).delete()
++        Participant.objects.filter(room=room, is_connected=True).delete()
+         
+     except Room.DoesNotExist:
+         logger.warning(f"[ROOM FINISHED] Room {room_name} not found in database")

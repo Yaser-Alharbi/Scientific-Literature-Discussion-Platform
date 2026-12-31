@@ -1,8 +1,9 @@
 import { auth } from '@/lib/firebase';
 import { config } from '@/lib/appConfig';
 import { createApiClient } from '@/lib/apiClient';
+import { createPaperApi } from '@/lib/paperApi';
 import { createRoomApi } from '@/lib/roomApi';
-import type { ProfileUpdate, RegisterPayload, User } from '@/types/user';
+import type { ProfileUpdate, RegisterPayload, TestUser, User } from '@/types/user';
 
 // currentUser.getIdToken() hands out the cached token and refreshes it shortly before it expires.
 const client = createApiClient({
@@ -31,5 +32,12 @@ export const api = {
   // public: no token is sent, so a stale one cannot break the call
   getResearchInterests: () => client.request<string[]>('/api/research-interests', { auth: false }),
 
+  // local development only; the backend answers 404 unless DEV_LOGIN is on
+  getTestUsers: () => client.request<TestUser[]>('/api/test-users', { auth: false }),
+
+  getTestUserToken: (uid: string) =>
+    client.request<{ token: string }>('/api/test-users/sign-in', { method: 'POST', body: { uid }, auth: false }),
+
+  ...createPaperApi(client),
   ...createRoomApi(client),
 };

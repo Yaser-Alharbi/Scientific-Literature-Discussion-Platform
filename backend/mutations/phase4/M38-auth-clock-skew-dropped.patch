@@ -1,9 +1,9 @@
 diff --git a/backend/authentication/authentication.py b/backend/authentication/authentication.py
-index 19562fc..d2286c6 100644
+index 1579dcf..a6872b6 100644
 --- a/backend/authentication/authentication.py
 +++ b/backend/authentication/authentication.py
-@@ -26,7 +26,7 @@ def verify_firebase_token(token):
-     Other errors (Firebase unreachable, certificates not fetchable) are server problems and propagate.
+@@ -30,7 +30,7 @@ def verify_firebase_token(token):
+     Raises SignInCheckUnavailable when Google's certificates cannot be fetched, because the token may be fine.
      """
      try:
 -        return auth.verify_id_token(token, clock_skew_seconds=CLOCK_SKEW_SECONDS)

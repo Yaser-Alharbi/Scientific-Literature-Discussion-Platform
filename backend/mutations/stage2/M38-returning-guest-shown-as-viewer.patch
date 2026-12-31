@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 3b58e14..6b8dc43 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -91,7 +91,7 @@ def room_participants(request, room_id):
+             else:
+                 # check if user is a participant with another role
+                 try:
+-                    participant = Participant.objects.get(room=room, user=user)
++                    participant = Participant.objects.get(room=room, user=user, is_connected=True)
+                     current_user_role = participant.role
+                 except Participant.DoesNotExist:
+                     # default to viewer if no role found

@@ -22,3 +22,9 @@ export interface RegisterPayload {
   last_name?: string;
   password?: string;
 }
+
+export interface TestUser {
+  uid: string;
+  label: string;
+  description: string;
+}

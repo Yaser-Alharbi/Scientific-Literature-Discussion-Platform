@@ -1,0 +1,13 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 383f885..c4cccdd 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -78,7 +78,7 @@ def room_participants(request, room_id):
+     """Get participants for a specific room with their roles"""
+     try:
+         room = Room.objects.get(room_id=room_id)
+-        participants = Participant.objects.filter(room=room, is_connected=True)
++        participants = Participant.objects.filter(room=room)
+         
+         # Get current user if authenticated
+         user = request.user

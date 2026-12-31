@@ -1,0 +1,12 @@
+diff --git a/backend/authentication/management/commands/seed_test_users.py b/backend/authentication/management/commands/seed_test_users.py
+index 68f4632..af9efe8 100644
+--- a/backend/authentication/management/commands/seed_test_users.py
++++ b/backend/authentication/management/commands/seed_test_users.py
+@@ -273,6 +273,7 @@ class Command(BaseCommand):
+         # also deletes their extracts, rooms and places in rooms
+         User.objects.filter(firebase_uid__in=[test_user['uid'] for test_user in TEST_USERS]).delete()
+ 
++        ResearchInterest.objects.all().delete()
+         create_user('new')
+         create_user(
+             'empty',

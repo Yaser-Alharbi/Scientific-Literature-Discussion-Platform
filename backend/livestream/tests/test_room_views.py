@@ -5,7 +5,7 @@ from unittest import mock
 
 from livekit.api import TokenVerifier
 
-from authentication.models import User
+from authentication.models import ResearchInterest, User
 from livestream.models import Participant, Room, SharedExtract
 from testsupport.api import FirebaseApiCase, make_user
 from testsupport.fakes import LIVEKIT_KEY, LIVEKIT_SECRET, FakeLiveKit
@@ -219,3 +219,136 @@ class DisplayNameTests(RoomViewCase):
         claims = TokenVerifier(LIVEKIT_KEY, LIVEKIT_SECRET).verify(body['token'])
         self.assertEqual((claims.identity, claims.name), (str(self.alice.id), 'Alice Smith'))
         self.assertEqual(body['name'], 'Alice Smith')
+
+
+class CreateRoomTests(FirebaseApiCase):
+    def setUp(self):
+        super().setUp()
+        self.alice = make_user('alice', first_name='Alice', last_name='Smith')
+        self.bob = make_user('bob', first_name='Bob', last_name='Jones')
+        self.livekit = self.enterContext(FakeLiveKit().installed())
+
+    def create(self, name='Papers', research_interests=None, token='tok-alice'):
+        payload = {'name': name}
+        if research_interests is not None:
+            payload['research_interests'] = research_interests
+        return self.call('post', f'{ROOMS}/create', token, payload)
+
+    def test_unauthenticated_create_room_is_401(self):
+        # catches: room creation open to anonymous visitors
+        response = self.create(token=None)
+        self.assertEqual(response.status_code, 401)
+        self.assertEqual(self.livekit.create_requests, [])
+
+    def test_missing_room_name_is_400(self):
+        # catches: empty room name accepted
+        response = self.create(name='')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.livekit.create_requests, [])
+
+    def test_caller_with_active_room_gets_400(self):
+        # catches: a user opening a second active room
+        Room.objects.create(room_id=str(self.alice.id), name='Existing', host=self.alice, is_active=True)
+        response = self.create(name='Another')
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.livekit.create_requests, [])
+
+    def test_create_room_returns_201_with_host_as_participant(self):
+        # catches: new room missing host participant row or wrong status code
+        response = self.create(name='ML Reading', research_interests=['ML'])
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()['research_interests'], ['ML'])
+        room = Room.objects.get(room_id=str(self.alice.id))
+        self.assertEqual(room.name, 'ML Reading')
+        self.assertTrue(room.is_active)
+        self.assertEqual(Participant.objects.get(room=room, user=self.alice).role, 'host')
+
+    def test_create_room_sends_user_id_and_60s_departure_timeout_to_livekit(self):
+        # catches: missing departure_timeout=60 so LiveKit does not close empty rooms after 60 s
+        response = self.create(name='ML Reading', research_interests=[])
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(len(self.livekit.create_requests), 1)
+        req = self.livekit.create_requests[0]
+        self.assertEqual(req.name, str(self.alice.id))
+        self.assertEqual(req.departure_timeout, 60)
+
+    def test_two_users_can_create_rooms_with_the_same_name(self):
+        # catches: unique constraint on Room.name failing the second room with 500
+        first = self.create(name='Shared Topic', research_interests=[], token='tok-alice')
+        second = self.create(name='Shared Topic', research_interests=[], token='tok-bob')
+        self.assertEqual((first.status_code, second.status_code), (201, 201))
+        self.assertEqual(Room.objects.filter(name='Shared Topic').count(), 2)
+
+    def test_reopening_closed_room_creates_livekit_room_clears_extracts_and_replaces_interests(self):
+        # catches: reopened room skipping LiveKit creation, keeping old extracts, or keeping old interests
+        room = Room.objects.create(room_id=str(self.alice.id), name='Old Session', host=self.alice, is_active=False)
+        old_interest = ResearchInterest.objects.create(name='Old Topic')
+        room.research_interests.add(old_interest)
+        SharedExtract.objects.create(room=room, shared_by=self.bob, title='Old Paper', extract='Old note')
+        bobs_room = Room.objects.create(room_id=str(self.bob.id), name='Bobs room', host=self.bob)
+        SharedExtract.objects.create(room=bobs_room, shared_by=self.bob, title='Bobs paper', extract='Note')
+
+        response = self.create(name='New Session', research_interests=['New Topic'])
+        self.assertEqual(response.status_code, 200)
+        room.refresh_from_db()
+        self.assertTrue(room.is_active)
+        self.assertEqual(room.name, 'New Session')
+        self.assertEqual(len(self.livekit.create_requests), 1)
+        self.assertEqual(self.livekit.create_requests[0].name, str(self.alice.id))
+        self.assertEqual(self.livekit.create_requests[0].departure_timeout, 60)
+        self.assertEqual(list(SharedExtract.objects.values_list('title', flat=True)), ['Bobs paper'])
+        self.assertEqual(list(room.research_interests.values_list('name', flat=True)), ['New Topic'])
+
+    def test_reopening_closed_room_starts_with_only_the_host(self):
+        # catches: rows a late join event added after the room closed, with last session's roles
+        room = Room.objects.create(room_id=str(self.alice.id), name='Old Session', host=self.alice, is_active=False)
+        Participant.objects.create(room=room, user=self.bob, role='guest')
+        Participant.objects.create(room=room, user=self.alice, role='host', is_connected=False)
+
+        self.assertEqual(self.create(name='New Session').status_code, 200)
+        self.assertEqual(
+            list(room.participants.values_list('user', 'role', 'is_connected')), [(self.alice.id, 'host', True)]
+        )
+
+    def test_reopening_closed_room_with_empty_interests_clears_old_interests(self):
+        # catches: falsy [] skipping research_interests.clear() on reopen
+        room = Room.objects.create(room_id=str(self.alice.id), name='Old Session', host=self.alice, is_active=False)
+        room.research_interests.add(ResearchInterest.objects.create(name='Old Topic'))
+
+        response = self.create(name='New Session', research_interests=[])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(room.research_interests.values_list('name', flat=True)), [])
+
+    def test_database_error_creates_nothing_in_livekit_and_leaves_no_room(self):
+        # catches: LiveKit room created before DB write or partial DB rows left on failure
+        with self.assertLogs('livestream.views', level='ERROR'):
+            response = self.create(name='Broken Room', research_interests=[None])
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(self.livekit.create_requests, [])
+        self.assertEqual(Room.objects.count(), 0)
+        self.assertEqual(Participant.objects.count(), 0)
+
+    def test_livekit_error_on_new_room_leaves_database_empty(self):
+        # catches: new room or host participant left in DB when LiveKit fails
+        self.livekit.create_error = RuntimeError('livekit down')
+        with self.assertLogs('livestream.views', level='ERROR'):
+            response = self.create(name='Will Fail', research_interests=['ML'])
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(Room.objects.count(), 0)
+        self.assertEqual(Participant.objects.count(), 0)
+
+    def test_livekit_error_on_reopen_keeps_room_closed_with_old_state(self):
+        # catches: reopened room mutated in DB when LiveKit create_room fails
+        room = Room.objects.create(room_id=str(self.alice.id), name='Old Session', host=self.alice, is_active=False)
+        room.research_interests.add(ResearchInterest.objects.create(name='Old Topic'))
+        SharedExtract.objects.create(room=room, shared_by=self.alice, title='Old Paper', extract='Old note')
+        self.livekit.create_error = RuntimeError('livekit down')
+
+        with self.assertLogs('livestream.views', level='ERROR'):
+            response = self.create(name='New Session', research_interests=['New Topic'])
+        self.assertEqual(response.status_code, 500)
+        room.refresh_from_db()
+        self.assertFalse(room.is_active)
+        self.assertEqual(room.name, 'Old Session')
+        self.assertEqual(list(room.research_interests.values_list('name', flat=True)), ['Old Topic'])
+        self.assertEqual(SharedExtract.objects.filter(room=room).count(), 1)

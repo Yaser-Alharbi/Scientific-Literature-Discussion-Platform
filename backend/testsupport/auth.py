@@ -26,3 +26,16 @@ def fake_firebase(tokens, error=None):
 
     with mock.patch('authentication.authentication.auth.verify_id_token', new=verify_id_token):
         yield calls
+
+
+@contextmanager
+def fake_custom_token():
+    """Fake firebase_admin.auth.create_custom_token: returns bytes, like the real one, and records each uid."""
+    calls = []
+
+    def create_custom_token(uid, *args, **kwargs):
+        calls.append(uid)
+        return f'custom-token-{uid}'.encode()
+
+    with mock.patch('firebase_admin.auth.create_custom_token', new=create_custom_token):
+        yield calls

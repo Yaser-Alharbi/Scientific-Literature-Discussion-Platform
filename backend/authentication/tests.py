@@ -493,7 +493,7 @@ class FrontendAuthenticationTests(unittest.TestCase):
             
             # find and fill the search input
             search_input = WebDriverWait(self.driver, 15).until(
-                EC.element_to_be_clickable((By.XPATH, "//input[@placeholder='Search Google Scholar...']"))
+                EC.element_to_be_clickable((By.XPATH, "//input[@placeholder='Search papers...']"))
             )
             search_input.clear()
             time.sleep(1)

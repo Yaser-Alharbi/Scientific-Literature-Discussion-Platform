@@ -1,5 +1,5 @@
 # backend/testsupport/fakes.py
-"""Fakes for the external boundaries: HTTP (SerpAPI, CrossRef, Unpaywall) and LiveKit."""
+"""Fakes for the external boundaries: HTTP (OpenAlex) and LiveKit."""
 
 import base64
 import hashlib
@@ -12,6 +12,7 @@ from urllib.parse import parse_qsl, urlsplit
 import requests
 from livekit.api import AccessToken
 from livekit.protocol.models import ParticipantInfo
+from livekit.protocol.models import Room as LiveKitRoom
 from livekit.protocol.room import DeleteRoomResponse, ListParticipantsResponse
 
 Call = namedtuple('Call', 'host path query kwargs')
@@ -29,8 +30,8 @@ def make_response(status, json_body=None, raw=None):
 class FakeHTTP:
     """Replaces requests.get for the whole test, routing by host to queued responses.
 
-    papers.services and papers.views share one `requests` module, so this patches
-    requests.get exactly once. A queued exception instance is raised instead of returned.
+    Every module shares one `requests` module, so this patches requests.get
+    exactly once. A queued exception instance is raised instead of returned.
     """
 
     def __init__(self):
@@ -77,6 +78,12 @@ class FakeRoomService:
     def __init__(self, owner):
         self._owner = owner
 
+    async def create_room(self, request):
+        self._owner.create_requests.append(request)
+        if self._owner.create_error:
+            raise self._owner.create_error
+        return LiveKitRoom(name=request.name)
+
     async def list_participants(self, request):
         self._owner.list_requests.append(request)
         if self._owner.list_error:
@@ -105,11 +112,13 @@ class FakeLiveKit:
     the handlers run it inside an event loop, where ORM access is not allowed.
     """
 
-    def __init__(self, remaining=0, list_error=None, delete_error=None, update_error=None):
+    def __init__(self, remaining=0, create_error=None, list_error=None, delete_error=None, update_error=None):
         self.remaining = remaining
+        self.create_error = create_error
         self.list_error = list_error
         self.delete_error = delete_error
         self.update_error = update_error
+        self.create_requests = []
         self.list_requests = []
         self.delete_requests = []
         self.update_requests = []
@@ -124,7 +133,6 @@ class FakeLiveKit:
     @contextmanager
     def installed(self):
         with (
-            mock.patch('livestream.webhook_events.get_livekit_client', new=lambda: self),
             mock.patch('livestream.views.get_livekit_client', new=lambda: self),
             mock.patch('livestream.services.get_livekit_client', new=lambda: self),
             mock.patch('livestream.views.LIVEKIT_API_KEY', new=LIVEKIT_KEY),

@@ -28,6 +28,15 @@ const nextConfig = {
       },
     ];
   },
+  webpack: (config, { dev }) => {
+    if (dev) {
+      // Tailwind makes webpack think globals.css changed right after the start. Next.js then rewrote layout.js while the
+      // browser was downloading it, and the first page stayed on "Loading..." until a refresh. With hash, webpack
+      // compares the contents before it builds a file again.
+      config.snapshot = { ...config.snapshot, module: { timestamp: true, hash: true } };
+    }
+    return config;
+  },
   eslint: {
     ignoreDuringBuilds: true,
   },

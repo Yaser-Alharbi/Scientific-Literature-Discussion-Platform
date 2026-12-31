@@ -1,0 +1,13 @@
+diff --git a/backend/papers/services.py b/backend/papers/services.py
+index 5d0ebc6..00c3e0e 100644
+--- a/backend/papers/services.py
++++ b/backend/papers/services.py
+@@ -52,7 +52,7 @@ def _to_paper(work):
+     openalex_id = work['id'].rsplit('/', 1)[-1]
+ 
+     return {
+-        'title': textwrap.shorten(work['display_name'] or 'Untitled', TITLE_LENGTH, placeholder='...'),
++        'title': work['display_name'] or 'Untitled',
+         'authors': _authors(work['authorships']),
+         'publication_info': ', '.join(str(part) for part in (venue, work['publication_year']) if part),
+         'link': location.get('landing_page_url') or doi_url or work['id'],

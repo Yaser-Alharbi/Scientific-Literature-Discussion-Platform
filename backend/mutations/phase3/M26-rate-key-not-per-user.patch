@@ -1,13 +1,13 @@
 diff --git a/backend/papers/views.py b/backend/papers/views.py
-index 2aaa9cb..1145115 100644
+index 111e3d9..cd71a7d 100644
 --- a/backend/papers/views.py
 +++ b/backend/papers/views.py
-@@ -21,7 +21,7 @@ def search_scholar(request):
+@@ -33,7 +33,7 @@ def search_papers(request):
      
-     # rate limiting - allow only one request per 5 seconds per user. Using free plan of serpapi
-     user_id = request.user.id
--    cache_key = f'scholar_search_{user_id}'
-+    cache_key = 'scholar_search'
-     last_request_time = cache.get(cache_key)
-     
-     if last_request_time and (time.time() - last_request_time) < 5:
+     # rate limiting - allow only one request per 5 seconds per user
+     # add() checks and takes the slot in one step, so two searches sent at once cannot both pass
+-    rate_key = f'paper_search_slot_{request.user.id}'
++    rate_key = 'paper_search_slot'
+     if not cache.add(rate_key, True, 5):
+         return Response({
+             'error': 'Rate limit exceeded. Please wait a moment before trying again.'

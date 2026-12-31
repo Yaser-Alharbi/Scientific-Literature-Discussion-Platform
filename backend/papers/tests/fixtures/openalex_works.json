@@ -1,0 +1,121 @@
+{
+  "meta": {
+    "count": 2,
+    "db_response_time_ms": 120,
+    "page": 1,
+    "per_page": 20
+  },
+  "results": [
+    {
+      "id": "https://openalex.org/W4323666400",
+      "doi": "https://doi.org/10.3389/fbioe.2023.1143157",
+      "display_name": "Off-target effects in CRISPR/Cas9 gene editing",
+      "publication_year": 2023,
+      "authorships": [
+        {
+          "author_position": "first",
+          "author": {
+            "id": "https://openalex.org/A5061369579",
+            "display_name": "Congting Guo",
+            "orcid": "https://orcid.org/0000-0001-7289-2747"
+          },
+          "institutions": [
+            {
+              "id": "https://openalex.org/I20231570",
+              "display_name": "Peking University",
+              "country_code": "CN",
+              "type": "education"
+            }
+          ],
+          "affiliations": [
+            {
+              "raw_affiliation_string": "Peking University Institute of Cardiovascular Sciences, Beijing, China",
+              "institution_ids": ["https://openalex.org/I20231570"]
+            }
+          ]
+        },
+        {
+          "author_position": "last",
+          "author": {
+            "id": "https://openalex.org/A5008825234",
+            "display_name": "Xiaoteng Ma",
+            "orcid": "https://orcid.org/0000-0003-4806-6458"
+          },
+          "institutions": [
+            {
+              "id": "https://openalex.org/I183519381",
+              "display_name": "Capital Medical University",
+              "country_code": "CN",
+              "type": "education"
+            }
+          ],
+          "affiliations": [
+            {
+              "raw_affiliation_string": "Department of Cardiology, Beijing Anzhen Hospital, Capital Medical University, Beijing, China",
+              "institution_ids": ["https://openalex.org/I183519381"]
+            }
+          ]
+        }
+      ],
+      "primary_location": {
+        "id": "doi:10.3389/fbioe.2023.1143157",
+        "doi": "https://doi.org/10.3389/fbioe.2023.1143157",
+        "is_oa": true,
+        "landing_page_url": "https://doi.org/10.3389/fbioe.2023.1143157",
+        "pdf_url": "https://www.frontiersin.org/articles/10.3389/fbioe.2023.1143157/pdf",
+        "source": {
+          "id": "https://openalex.org/S2595131146",
+          "display_name": "Frontiers in Bioengineering and Biotechnology",
+          "issn_l": "2296-4185",
+          "is_oa": true,
+          "type": "journal"
+        },
+        "license": "cc-by",
+        "version": "publishedVersion"
+      },
+      "best_oa_location": {
+        "id": "doi:10.3389/fbioe.2023.1143157",
+        "doi": "https://doi.org/10.3389/fbioe.2023.1143157",
+        "is_oa": true,
+        "landing_page_url": "https://doi.org/10.3389/fbioe.2023.1143157",
+        "pdf_url": "https://www.frontiersin.org/articles/10.3389/fbioe.2023.1143157/pdf",
+        "source": {
+          "id": "https://openalex.org/S2595131146",
+          "display_name": "Frontiers in Bioengineering and Biotechnology",
+          "type": "journal"
+        },
+        "license": "cc-by",
+        "version": "publishedVersion"
+      },
+      "cited_by_count": 851,
+      "abstract_inverted_index": {
+        "Gene": [0],
+        "editing": [1],
+        "stands": [2],
+        "for": [3],
+        "the": [4],
+        "methods": [5],
+        "to": [6, 10],
+        "precisely": [7],
+        "make": [8],
+        "changes": [9],
+        "a": [11],
+        "specific": [12],
+        "nucleic": [13],
+        "acid": [14],
+        "sequence.": [15]
+      }
+    },
+    {
+      "id": "https://openalex.org/W9999999",
+      "doi": null,
+      "display_name": null,
+      "publication_year": null,
+      "authorships": [],
+      "primary_location": null,
+      "best_oa_location": null,
+      "cited_by_count": 0,
+      "abstract_inverted_index": null
+    }
+  ]
+}

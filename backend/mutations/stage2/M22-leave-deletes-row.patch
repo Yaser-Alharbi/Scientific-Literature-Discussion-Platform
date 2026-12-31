@@ -1,0 +1,10 @@
+diff --git a/backend/livestream/webhook_events.py b/backend/livestream/webhook_events.py
+index ffb26a1..c5c0547 100644
+--- a/backend/livestream/webhook_events.py
++++ b/backend/livestream/webhook_events.py
+@@ -85,4 +85,4 @@ def handle_participant_left(event_data):
+     room.participants.filter(
+         user_id=participant_identity,
+         livekit_sid__in=['', participant_info.get('sid', '')],
+-    ).update(is_connected=False)
++    ).delete()

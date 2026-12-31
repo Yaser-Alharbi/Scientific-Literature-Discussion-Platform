@@ -1,0 +1,12 @@
+diff --git a/backend/papers/services.py b/backend/papers/services.py
+index 46ef08f..9903cb6 100644
+--- a/backend/papers/services.py
++++ b/backend/papers/services.py
+@@ -34,6 +34,7 @@ def search_openalex(query):
+             'rerank': 'true',
+             'per_page': RESULTS_PER_SEARCH,
+             'select': OPENALEX_FIELDS,
++            'api_key': settings.OPENALEX_API_KEY,
+         },
+         headers=headers,
+         timeout=15,

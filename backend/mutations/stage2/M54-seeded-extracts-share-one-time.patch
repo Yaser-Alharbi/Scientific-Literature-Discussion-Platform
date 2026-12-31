@@ -1,0 +1,13 @@
+diff --git a/backend/authentication/management/commands/seed_test_users.py b/backend/authentication/management/commands/seed_test_users.py
+index 68f4632..e8e9a24 100644
+--- a/backend/authentication/management/commands/seed_test_users.py
++++ b/backend/authentication/management/commands/seed_test_users.py
+@@ -198,7 +198,7 @@ def create_extracts(user, extracts):
+     for days_ago, extract in zip(range(len(extracts) - 1, -1, -1), extracts):
+         saved = PaperExtract.objects.create(user=user, **extract)
+         # created_at ignores a value given to create()
+-        PaperExtract.objects.filter(pk=saved.pk).update(created_at=now - timedelta(days=days_ago))
++        PaperExtract.objects.filter(pk=saved.pk).update(created_at=now)
+ 
+ 
+ def create_full_user():

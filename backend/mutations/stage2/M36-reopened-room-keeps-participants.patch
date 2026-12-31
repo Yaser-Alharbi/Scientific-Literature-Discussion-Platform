@@ -1,0 +1,12 @@
+diff --git a/backend/livestream/views.py b/backend/livestream/views.py
+index 3b58e14..fe0d116 100644
+--- a/backend/livestream/views.py
++++ b/backend/livestream/views.py
+@@ -245,7 +245,6 @@ def create_room(request):
+             room.metadata = {'title': name, 'creatorId': user_id}
+             room.save()
+             room.shared_extracts.all().delete()
+-            room.participants.all().delete()
+             room.research_interests.set([
+                 ResearchInterest.objects.get_or_create(name=interest_name)[0]
+                 for interest_name in research_interests

@@ -1,0 +1,13 @@
+diff --git a/backend/papers/views.py b/backend/papers/views.py
+index 2ea9edc..76f5dd6 100644
+--- a/backend/papers/views.py
++++ b/backend/papers/views.py
+@@ -20,7 +20,7 @@ SEARCH_CACHE_SECONDS = 60 * 60 * 24
+ def search_papers(request):
+     """Search papers through OpenAlex. Answers are cached, and new searches are rate limited per user."""
+     # OpenAlex reads * and ? as wildcards and refuses them with a 400
+-    query = re.sub(r'[*?]', ' ', request.GET.get('query', ''))
++    query = request.GET.get('query', '')
+     normalized_query = ' '.join(query.lower().split())
+     
+     if not normalized_query:

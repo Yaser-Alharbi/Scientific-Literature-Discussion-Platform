@@ -1,0 +1,12 @@
+diff --git a/backend/papers/services.py b/backend/papers/services.py
+index 46ef08f..d1541ef 100644
+--- a/backend/papers/services.py
++++ b/backend/papers/services.py
+@@ -36,7 +36,6 @@ def search_openalex(query):
+             'select': OPENALEX_FIELDS,
+         },
+         headers=headers,
+-        timeout=15,
+     )
+     if response.status_code != 200:
+         raise OpenAlexError(response.status_code)
