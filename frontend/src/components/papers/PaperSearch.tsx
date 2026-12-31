@@ -40,8 +40,8 @@ export default function PaperSearch() {
   return (
     <div className="bg-gray-900/40 backdrop-blur-md rounded-xl p-6 shadow-lg border border-gray-800 overflow-hidden relative">
       {/* Glow effects */}
-      <div className="absolute -right-16 -top-16 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl"></div>
-      <div className="absolute -left-16 -bottom-16 w-48 h-48 bg-indigo-600/5 rounded-full blur-3xl"></div>
+      <div className="pointer-events-none absolute -right-16 -top-16 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl"></div>
+      <div className="pointer-events-none absolute -left-16 -bottom-16 w-48 h-48 bg-indigo-600/5 rounded-full blur-3xl"></div>
 
       <div className="mb-6">
         <form onSubmit={handleSearch} className="flex">

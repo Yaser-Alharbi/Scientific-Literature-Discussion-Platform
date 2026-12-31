@@ -11,6 +11,7 @@ Stage 2, PR `s2-paper-search`.
 | A search had no time limit. | fix | It stops when OpenAlex sends nothing for 15 s. |
 | After a 401 the page ran the search a second time with its own code. | fix | The page uses the shared client, which always sends a fresh token. |
 | Saved extracts had "[object Object]" as their authors. | fix | Authors arrive as text. Extracts saved earlier keep the wrong text. |
+| Clicking Search with the mouse did nothing. A decorative glow in the corner of the box lay over the whole button and took the clicks, so only the Enter key worked. | fix | The glow lets clicks through. The login and sign-up forms had the same glow, and it covered part of "Sign up with Google". |
 
 Code: `backend/papers/services.py`, `search_papers` in `backend/papers/views.py`, `frontend/src/lib/paperApi.ts`, `frontend/src/store/paperStore.ts` and `frontend/src/components/papers/PaperSearch.tsx`.
 
@@ -28,7 +29,7 @@ Measurements are in `docs/reports/stage-2-core.md`.
 ## Click-through
 Sign in as the test user Empty (see "Test users" in `docs/testing.md`).
 
-1. Log in, open Papers and search for "graph neural networks". Results appear within about 2 seconds.
+1. Log in, open Papers, type "graph neural networks" and click Search with the mouse. Results appear within about 2 seconds.
 2. Search for the same words again. The results appear at once.
 3. Search for two different things within 5 seconds. The second search asks you to wait.
 4. Open a title, an "Open PDF" button and a "Cited by" link. Each opens the right page.

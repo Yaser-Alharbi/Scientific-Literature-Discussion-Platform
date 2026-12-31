@@ -17,7 +17,6 @@ export default function LoginForm() {
     isLoading, 
     error: storeError, 
     clearError,
-    token,
     user
   } = useAuthStore();
   
@@ -33,10 +32,10 @@ export default function LoginForm() {
   useEffect(() => {
     // redirect if authenticated AND if there is a user object
     // redirect only happens if django auth was successful not only firebase auth
-    if (isAuthenticated && token && user) {
+    if (isAuthenticated && user) {
       router.push('/');
     }
-  }, [isAuthenticated, token, user, router]);
+  }, [isAuthenticated, user, router]);
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -69,8 +68,8 @@ export default function LoginForm() {
   return (
     <div className="w-full max-w-md p-8 space-y-6 bg-gray-900/40 backdrop-blur-md rounded-xl shadow-lg border border-gray-800 overflow-hidden relative">
       {/* Glow effects */}
-      <div className="absolute -right-16 -top-16 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl"></div>
-      <div className="absolute -left-16 -bottom-16 w-48 h-48 bg-indigo-600/5 rounded-full blur-3xl"></div>
+      <div className="pointer-events-none absolute -right-16 -top-16 w-48 h-48 bg-blue-600/5 rounded-full blur-3xl"></div>
+      <div className="pointer-events-none absolute -left-16 -bottom-16 w-48 h-48 bg-indigo-600/5 rounded-full blur-3xl"></div>
       
       <h1 className="text-2xl font-bold text-center bg-clip-text text-transparent bg-gradient-to-r from-gray-100 to-blue-100 pb-2">
         Log in to your account

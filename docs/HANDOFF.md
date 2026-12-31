@@ -1,20 +1,18 @@
 # Handoff
 
-Written 26 December 2026, when work paused to move to T3. It says what is done, which tests are still owed and how to run the project. The plan is in `docs/ROADMAP.md`.
+Updated 31 December 2026, at the end of stage 2. It says where the project stands, which tests are still owed and how to run it. The plan is in `docs/ROADMAP.md`.
 
 ## Where things stand
-A web app for finding papers, saving extracts and discussing them in live video rooms (Next.js 14, Django/DRF, Firebase auth, LiveKit, SerpAPI). The aim is to turn the old version into a live portfolio demo.
+A web app for finding papers, saving extracts and discussing them in live video rooms (Next.js 14, Django/DRF, Firebase auth, LiveKit, OpenAlex). The aim is to turn the old version into a live portfolio demo.
 
-- **Phases 1-3 are done:** cleanup, reorganising, and the test, lint and typecheck setup.
-- **Phase 4 is built:** login, signup, profile, the shared API client and consistent API errors. All automated checks passed, but they use a fake Firebase. Email and Google accounts have been tested with real Firebase. **The password reset email has not**; see "Tests still to do".
-- **The rest is in `docs/ROADMAP.md`:** six stages, starting with room security. The known problems that used to be listed here are now in the stage that fixes them.
+- **Stage 1, room security, is done.**
+- **Stage 2, core fixes, is built.** Login, paper search, extracts and rooms work with the real services. `docs/reports/stage-2-core.md` lists what changed. The user's click-through is still to do, then `stage-2-core` goes into `main`.
+- **Next is stage 3**, security checks and full verification.
 
 Do not deploy before stage 3 is finished.
 
-Tests named `test_known_bug_*` pin known problems on purpose. When you fix the bug, change its test.
-
 ## Tests still to do
-The ticked ones passed on 2026-12-27, on branch `s2-auth`. Setup and full steps are under "Your click-through" in `docs/reports/phase-4.md`; the numbers match. All of them need the real `.env` files.
+The ticked ones passed on 2026-12-27. Setup and full steps are under "Your click-through" in `docs/reports/phase-4.md`; the numbers match. All of them need the real `.env` files.
 
 **By hand (needs your Google account, inbox or Firebase console)**
 - [x] 3. Sign up with Google
@@ -37,7 +35,7 @@ Optional: 13, logging in with the computer's clock 30 seconds behind.
 ## Running it
 Needs **Python 3.12** (3.13 cannot install the requirements) and **Node 22.15 or newer**. The README has the start commands.
 
-Two files are not in git and must be kept or copied by hand: `backend/.env` and `frontend/.env.local`. `.env.example` lists the variables. The Firebase, LiveKit and SerpAPI keys were last confirmed working in October 2026.
+Two files are not in git and must be kept or copied by hand: `backend/.env` and `frontend/.env.local`. `.env.example` lists the variables. The Firebase, LiveKit and OpenAlex keys were last confirmed working on 31 December 2026.
 
 ## Checks
 ```bash
@@ -58,7 +56,8 @@ npm run build                      # needs the NEXT_PUBLIC_* variables; placehol
 | File | What it holds |
 |---|---|
 | `docs/ROADMAP.md` | The plan, settled decisions, parking lot |
-| `docs/core/foundations.md` | Phase 4 analysis and approved decisions |
+| `docs/core/` | What was wrong in each area, what changed, and the click-through |
+| `docs/reports/stage-2-core.md` | What stage 2 changed and which checks ran |
 | `docs/reports/phase-4.md` | What phase 4 changed, and the real-Firebase test steps |
 | `docs/testing.md` | Testing rules and how the checks work |
 | `docs/future-todos.md` | Things deliberately left undone |

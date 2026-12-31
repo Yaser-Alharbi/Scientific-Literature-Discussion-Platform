@@ -155,9 +155,12 @@ Findings outside the current stage go here, with the stage they belong to.
 - **Stage 3:** Python 3.13 cannot install `requirements.txt`, because `psycopg2-binary==2.9.9` has no build for it. Use 3.12 until dependencies are reviewed.
 - **Stage 3:** `requirements.txt` installs Selenium and debug-toolbar in production.
 - **Stage 3:** A token issued before a room closed can still open that room in LiveKit until it expires, 6 hours after it was issued. Give room tokens a short lifetime.
+- **Stage 3:** LiveKit's free plan has 5,000 minutes a month, and nothing limits how long a room runs or when rooms can be opened. When they run out, LiveKit refuses new requests and does not charge. Choose the limits here.
+- **Stage 3:** The free OpenAlex key allows about 500 searches a day, and nothing keeps one person from using them all.
+- **Stage 3:** `axios` is in `frontend/package.json`, but nothing uses it.
+- **Stage 5:** Search results are cached in each server process and are lost on a restart. Choose a cache that all processes share.
 - **Stage 4:** The sign-up form shows Firebase's raw text, such as "Firebase: Error (auth/email-already-in-use)." The login form already turns these codes into plain sentences.
 - **Stage 3:** The home page shows a person as signed in from data saved in the browser, without asking the server. Someone whose account was removed from the database looks signed in until they open a page that loads their profile.
-- **Stage 2:** `register` in `authStore.ts` calls `signOut(auth)` without `await`, unlike the other login actions, so an error there is not caught. Add `await` in `s2-finish`, which changes that function anyway.
 - **Stage 3:** Logging out does not clear the search results in `paperStore`. The next person to log in in the same tab sees them until the page is reloaded.
 - **Stage 3:** A paper whose DOI is over 100 characters, or whose link is over 1,000, cannot be saved as an extract on PostgreSQL. The person sees the database's own error text.
 - **Stage 3:** A host who clicks Leave and opens a new room before LiveKit's "room finished" report arrives has the new room closed by it. The report took under 0.1 s on a local server. It can be late when the backend is slow or LiveKit repeats it. Saving LiveKit's room id would catch it, but must also handle a room that LiveKit creates again by itself.
